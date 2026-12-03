@@ -20,6 +20,7 @@ export default function useNoteAutosave(note, onUpdate) {
   const [draft, setDraft] = useState(() => noteDraft(note));
   const [saveState, setSaveState] = useState('saved');
   const [saveError, setSaveError] = useState('');
+  const [lastSavedAt, setLastSavedAt] = useState(note?.updated_at || null);
   const draftRef = useRef(draft);
   const savedRef = useRef(noteDraft(note));
   const noteIdRef = useRef(note?.id ?? null);
@@ -52,6 +53,7 @@ export default function useNoteAutosave(note, onUpdate) {
       setDraft(nextDraft);
       setSaveState('saved');
       setSaveError('');
+      setLastSavedAt(note?.updated_at || null);
     });
   }, [note]);
 
@@ -85,6 +87,7 @@ export default function useNoteAutosave(note, onUpdate) {
             title: updated.title || '',
             content: updated.content || '',
           };
+          if (mountedRef.current) setLastSavedAt(updated.updated_at || null);
           let nextDraft = draftRef.current;
           if ('title' in changes && nextDraft.title === changes.title) {
             nextDraft = { ...nextDraft, title: updated.title || '' };
@@ -141,6 +144,7 @@ export default function useNoteAutosave(note, onUpdate) {
     draft,
     saveState,
     saveError,
+    lastSavedAt,
     setTitle,
     setContent,
     flush: saveNow,

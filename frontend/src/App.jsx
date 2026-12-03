@@ -17,7 +17,11 @@ import ResetPassword from './ResetPassword';
 import Profile from './Profile';
 import InspirationsPage from './features/inspirations/InspirationsPage';
 import WorldElementsPage from './features/world/WorldElementsPage';
+import ProjectNotesLayout from './features/notes/ProjectNotesLayout';
 import ProjectNotesPage from './features/notes/ProjectNotesPage';
+import ProjectNotePage from './features/notes/ProjectNotePage';
+import ProjectTaskPage from './features/notes/ProjectTaskPage';
+import ProjectTasksPage from './features/notes/ProjectTasksPage';
 import useAuth from './useAuth';
 
 function ProtectedRoutes() {
@@ -62,7 +66,12 @@ function App() {
               <Route path="relationships" element={<RelationshipList />} />
               <Route path="inspirations" element={<InspirationsPage />} />
               <Route path="world-elements" element={<WorldElementsPage />} />
-              <Route path="notes" element={<ProjectNotesPage />} />
+              <Route element={<ProjectNotesLayout />}>
+                <Route path="notes" element={<ProjectNotesPage />} />
+                <Route path="notes/:noteId" element={<ProjectNotePage />} />
+                <Route path="tasks" element={<ProjectTasksPage />} />
+                <Route path="tasks/:taskId" element={<ProjectTaskPage />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

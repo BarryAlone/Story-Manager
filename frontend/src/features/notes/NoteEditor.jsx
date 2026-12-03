@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Editor } from '@tinymce/tinymce-react';
 
 import { richTextEditorConfig } from '../editors/richTextEditorConfig';
+import NoteActionsMenu from './NoteActionsMenu';
+import NoteTasksSection from './NoteTasksSection';
+import ProjectPinButton from './ProjectPinButton';
 import useNoteAutosave from './useNoteAutosave';
 
 const NOTE_EDITOR_CONTENT_STYLE = `
@@ -10,7 +13,7 @@ const NOTE_EDITOR_CONTENT_STYLE = `
     max-width: 900px;
     min-height: 100%;
     margin: 0 auto;
-    padding: 32px 42px 80px;
+    padding: 28px 22px 80px;
     color: #1f2937;
     font-family: Arial, Helvetica, sans-serif;
     font-size: 16px;
@@ -28,17 +31,34 @@ const NOTE_EDITOR_CONTENT_STYLE = `
 const NOTE_EDITOR_PLUGINS = ['autolink', 'lists', 'link'];
 const NOTE_EDITOR_TOOLBAR = 'undo redo | blocks | bold italic underline | bullist numlist | blockquote link | removeformat';
 
+function formatUpdatedAt(value) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+}
+
 export default function NoteEditor({
   disabled,
+  focusTitle,
   note,
+  onBack,
   onDelete,
+  onOpenTask,
   onTogglePin,
   onUpdate,
-  registerFlush,
+  registerBeforeNavigation,
+  tasksController,
 }) {
+  const titleRef = useRef(null);
   const {
     draft,
     flush,
+    lastSavedAt,
     retry,
     saveError,
     saveState,
@@ -47,9 +67,13 @@ export default function NoteEditor({
   } = useNoteAutosave(note, onUpdate);
 
   useEffect(() => {
-    registerFlush(flush);
-    return () => registerFlush(null);
-  }, [flush, registerFlush]);
+    registerBeforeNavigation(flush);
+    return () => registerBeforeNavigation(null);
+  }, [flush, registerBeforeNavigation]);
+
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.select();
+  }, [focusTitle]);
 
   const statusLabel = {
     dirty: 'Zmiany oczekują na zapis',
@@ -58,10 +82,31 @@ export default function NoteEditor({
     error: 'Błąd zapisu',
   }[saveState];
 
+  const leaveNote = async () => {
+    if (await flush()) onBack();
+  };
+
+  const togglePin = async () => {
+    try {
+      if (await flush()) await onTogglePin();
+    } catch {
+      // Komunikat jest prezentowany przez stronę notatki.
+    }
+  };
+
+  const openTask = async (taskId) => {
+    if (await flush()) onOpenTask(taskId);
+  };
+
   return (
-    <section className="project-note-editor" aria-label={`Edytor notatki ${note.title}`}>
+    <article className="project-note-document" aria-label={`Notatka ${note.title}`}>
+      <button type="button" className="project-note-document__back" onClick={leaveNote}>
+        ← Notatki
+      </button>
+
       <header className="project-note-editor__header">
         <input
+          ref={titleRef}
           className="project-note-editor__title"
           aria-label="Tytuł notatki"
           value={draft.title}
@@ -72,14 +117,32 @@ export default function NoteEditor({
           <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
             {statusLabel}
           </span>
-          <button type="button" onClick={onTogglePin} disabled={disabled}>
-            {note.is_pinned ? 'Odepnij' : 'Przypnij'}
-          </button>
-          <button type="button" className="is-danger" onClick={onDelete} disabled={disabled}>
-            Usuń
-          </button>
+          <ProjectPinButton
+            label={`notatkę „${draft.title}”`}
+            isPinned={note.is_pinned}
+            disabled={disabled}
+            onToggle={togglePin}
+          />
+          <NoteActionsMenu
+            note={{ ...note, title: draft.title }}
+            disabled={disabled}
+            showPinAction={false}
+            onDelete={() => onDelete(draft.title)}
+          />
         </div>
       </header>
+
+      <div className="project-note-properties">
+        <NoteTasksSection
+          note={{ ...note, title: draft.title }}
+          onOpenTask={openTask}
+          tasksController={tasksController}
+        />
+        <div className="project-note-property">
+          <span>Zmieniono</span>
+          <time dateTime={lastSavedAt || undefined}>{formatUpdatedAt(lastSavedAt)}</time>
+        </div>
+      </div>
 
       {saveError && (
         <div className="project-note-editor__error" role="alert">
@@ -103,6 +166,6 @@ export default function NoteEditor({
           }}
         />
       </div>
-    </section>
+    </article>
   );
 }

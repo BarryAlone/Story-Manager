@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Project;
 use App\Models\ProjectNote;
 use App\Models\ProjectTask;
+use App\Models\ProjectTaskStatus;
 use App\Services\ChapterContentSanitizer;
+use App\Services\ProjectTaskStatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
@@ -20,11 +22,15 @@ class ProjectTaskController extends Controller
 {
     private const TITLE_MAX_LENGTH = 500;
 
-    public function __construct(private readonly ChapterContentSanitizer $contentSanitizer) {}
+    public function __construct(
+        private readonly ChapterContentSanitizer $contentSanitizer,
+        private readonly ProjectTaskStatusCatalog $statusCatalog,
+    ) {}
 
     public function index(Request $request, Project $project): JsonResponse
     {
         Gate::authorize('view', $project);
+        $this->statusCatalog->ensureDefaults($project);
         $validated = $request->validate([
             'status' => ['sometimes', Rule::in(['all', 'active', 'completed'])],
             'project_note_id' => ['sometimes', 'integer'],
@@ -45,19 +51,32 @@ class ProjectTaskController extends Controller
     public function store(Request $request, Project $project): JsonResponse
     {
         Gate::authorize('update', $project);
-        $validated = $request->validate($this->rules(partial: false));
-        $validated = $this->normalizePayload($validated, $project);
+        $validated = $this->normalizePayload(
+            $request->validate($this->rules(partial: false)),
+            $project,
+        );
+        $noteIds = $validated['project_note_ids'] ?? [];
+        unset($validated['project_note_ids']);
+        $status = array_key_exists('project_task_status_id', $validated)
+            ? $this->resolveStatus($project, (int) $validated['project_task_status_id'])
+            : $this->statusCatalog->default($project);
+        $validated['is_pinned'] ??= false;
+        $validated['project_task_status_id'] = $status->id;
+        $validated['completed_at'] = $this->isCompletedStatus($status) ? now() : null;
 
-        $task = DB::transaction(function () use ($project, $validated): ProjectTask {
+        $task = DB::transaction(function () use ($noteIds, $project, $status, $validated): ProjectTask {
             $sortOrder = ($project->tasks()
-                ->whereNull('completed_at')
+                ->where('project_task_status_id', $status->id)
                 ->lockForUpdate()
                 ->max('sort_order') ?? -1) + 1;
 
-            return $project->tasks()->create([
+            $task = $project->tasks()->create([
                 ...$validated,
                 'sort_order' => $sortOrder,
             ]);
+            $task->notes()->sync($noteIds);
+
+            return $task;
         });
 
         return response()->json($this->taskResponse($task), 201);
@@ -66,6 +85,7 @@ class ProjectTaskController extends Controller
     public function show(ProjectTask $projectTask): JsonResponse
     {
         Gate::authorize('view', $projectTask);
+        $this->ensureTaskStatus($projectTask);
 
         return response()->json($this->taskResponse($projectTask));
     }
@@ -73,12 +93,35 @@ class ProjectTaskController extends Controller
     public function update(Request $request, ProjectTask $projectTask): JsonResponse
     {
         Gate::authorize('update', $projectTask);
-        $validated = $request->validate($this->rules(partial: true));
-        $validated = $this->normalizePayload($validated, $projectTask->project);
+        $validated = $this->normalizePayload(
+            $request->validate($this->rules(partial: true)),
+            $projectTask->project,
+        );
+        $noteIds = array_key_exists('project_note_ids', $validated)
+            ? $validated['project_note_ids']
+            : null;
+        unset($validated['project_note_ids']);
+        $targetStatus = array_key_exists('project_task_status_id', $validated)
+            ? $this->resolveStatus($projectTask->project, (int) $validated['project_task_status_id'])
+            : null;
 
-        DB::transaction(fn () => $projectTask->update($validated));
+        $task = DB::transaction(function () use ($noteIds, $projectTask, $targetStatus, $validated): ProjectTask {
+            $lockedTask = ProjectTask::query()->lockForUpdate()->findOrFail($projectTask->id);
+            if ($targetStatus !== null && $lockedTask->project_task_status_id !== $targetStatus->id) {
+                $validated['sort_order'] = $this->nextSortOrder($lockedTask, $targetStatus);
+                $validated['completed_at'] = $this->isCompletedStatus($targetStatus)
+                    ? ($lockedTask->completed_at ?? now())
+                    : null;
+            }
+            $lockedTask->update($validated);
+            if ($noteIds !== null) {
+                $lockedTask->notes()->sync($noteIds);
+            }
 
-        return response()->json($this->taskResponse($projectTask->refresh()));
+            return $lockedTask->refresh();
+        });
+
+        return response()->json($this->taskResponse($task));
     }
 
     public function setCompletion(Request $request, ProjectTask $projectTask): JsonResponse
@@ -87,23 +130,20 @@ class ProjectTaskController extends Controller
         $validated = $request->validate([
             'is_completed' => ['required', 'boolean'],
         ]);
-        $shouldComplete = (bool) $validated['is_completed'];
+        $statusKey = $validated['is_completed']
+            ? ProjectTaskStatus::KEY_COMPLETED
+            : ProjectTaskStatus::KEY_NOT_STARTED;
+        $targetStatus = $this->statusCatalog->default($projectTask->project, $statusKey);
 
-        $task = DB::transaction(function () use ($projectTask, $shouldComplete): ProjectTask {
+        $task = DB::transaction(function () use ($projectTask, $targetStatus): ProjectTask {
             $lockedTask = ProjectTask::query()->lockForUpdate()->findOrFail($projectTask->id);
-            if (($lockedTask->completed_at !== null) === $shouldComplete) {
+            if ($lockedTask->project_task_status_id === $targetStatus->id) {
                 return $lockedTask;
             }
-
-            $targetQuery = ProjectTask::query()
-                ->where('project_id', $lockedTask->project_id)
-                ->whereKeyNot($lockedTask->id);
-            $this->applyStatusScope($targetQuery, $shouldComplete ? 'completed' : 'active');
-            $sortOrder = ($targetQuery->lockForUpdate()->max('sort_order') ?? -1) + 1;
-
             $lockedTask->update([
-                'completed_at' => $shouldComplete ? now() : null,
-                'sort_order' => $sortOrder,
+                'project_task_status_id' => $targetStatus->id,
+                'completed_at' => $this->isCompletedStatus($targetStatus) ? now() : null,
+                'sort_order' => $this->nextSortOrder($lockedTask, $targetStatus),
             ]);
 
             return $lockedTask->refresh();
@@ -116,51 +156,38 @@ class ProjectTaskController extends Controller
     {
         Gate::authorize('update', $project);
         $validated = $request->validate([
-            'status' => ['required', Rule::in(['active', 'completed'])],
+            'project_task_status_id' => ['required', 'integer'],
             'task_ids' => ['present', 'array'],
             'task_ids.*' => ['required', 'integer', 'distinct'],
         ]);
-        $status = $validated['status'];
+        $taskStatus = $this->resolveStatus($project, (int) $validated['project_task_status_id']);
         $requestedIds = array_map('intval', $validated['task_ids']);
+        $scopeIds = $project->tasks()
+            ->where('project_task_status_id', $taskStatus->id)
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+        $this->assertCompleteOrder($requestedIds, $scopeIds);
 
-        $scopeQuery = $project->tasks();
-        $this->applyStatusScope($scopeQuery, $status);
-        $scopeIds = $scopeQuery->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        $sortedRequestedIds = $requestedIds;
-        $sortedScopeIds = $scopeIds;
-        sort($sortedRequestedIds);
-        sort($sortedScopeIds);
-
-        if ($sortedRequestedIds !== $sortedScopeIds) {
-            throw ValidationException::withMessages([
-                'task_ids' => ['Kolejność musi zawierać dokładnie wszystkie zadania wybranego zakresu.'],
-            ]);
-        }
-
-        DB::transaction(function () use ($project, $requestedIds, $status): void {
-            $lockedQuery = $project->tasks()->lockForUpdate();
-            $this->applyStatusScope($lockedQuery, $status);
-            $lockedIds = $lockedQuery->pluck('id')->map(fn ($id): int => (int) $id)->all();
-            $sortedLockedIds = $lockedIds;
-            $sortedRequestedIds = $requestedIds;
-            sort($sortedLockedIds);
-            sort($sortedRequestedIds);
-
-            if ($sortedLockedIds !== $sortedRequestedIds) {
-                throw ValidationException::withMessages([
-                    'task_ids' => ['Lista zadań zmieniła się. Odśwież dane i spróbuj ponownie.'],
-                ]);
-            }
+        DB::transaction(function () use ($project, $requestedIds, $taskStatus): void {
+            $lockedIds = $project->tasks()
+                ->where('project_task_status_id', $taskStatus->id)
+                ->lockForUpdate()
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+            $this->assertCompleteOrder($requestedIds, $lockedIds, changed: true);
 
             foreach ($requestedIds as $sortOrder => $taskId) {
                 ProjectTask::query()
                     ->where('project_id', $project->id)
+                    ->where('project_task_status_id', $taskStatus->id)
                     ->whereKey($taskId)
                     ->update(['sort_order' => $sortOrder]);
             }
         });
 
-        return response()->json($this->tasksFor($project, $status));
+        return response()->json($this->tasksForStatus($project, $taskStatus));
     }
 
     public function destroy(ProjectTask $projectTask): Response
@@ -177,8 +204,11 @@ class ProjectTaskController extends Controller
         return [
             'title' => [$partial ? 'sometimes' : 'required', 'string', 'max:'.self::TITLE_MAX_LENGTH],
             'content' => ['sometimes', 'nullable', 'string', 'max:'.ChapterContentSanitizer::MAX_CONTENT_LENGTH],
+            'is_pinned' => ['sometimes', 'boolean'],
             'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            'project_note_id' => ['sometimes', 'nullable', 'integer'],
+            'project_note_ids' => ['sometimes', 'array'],
+            'project_note_ids.*' => ['required', 'integer', 'distinct'],
+            'project_task_status_id' => ['sometimes', 'integer'],
         ];
     }
 
@@ -200,35 +230,102 @@ class ProjectTaskController extends Controller
             $validated['content'] = $this->contentSanitizer->sanitize($validated['content']);
         }
 
-        if (array_key_exists('project_note_id', $validated) && $validated['project_note_id'] !== null) {
-            $validated['project_note_id'] = $this->resolveNote(
-                $project,
-                (int) $validated['project_note_id'],
-            )->id;
+        if (array_key_exists('project_note_ids', $validated)) {
+            $validated['project_note_ids'] = array_map(
+                fn (int $noteId, int $index): int => $this->resolveNote($project, $noteId, $index)->id,
+                array_map('intval', $validated['project_note_ids']),
+                array_keys($validated['project_note_ids']),
+            );
         }
 
         return $validated;
     }
 
-    private function resolveNote(Project $project, int $noteId): ProjectNote
+    private function resolveNote(Project $project, int $noteId, ?int $index = null): ProjectNote
     {
         $note = ProjectNote::query()->findOrFail($noteId);
         Gate::authorize('view', $note);
 
         if ($note->project_id !== $project->id) {
             throw ValidationException::withMessages([
-                'project_note_id' => ['Notatka musi należeć do tego samego projektu co zadanie.'],
+                $index === null ? 'project_note_id' : "project_note_ids.{$index}" => [
+                    'Notatka musi należeć do tego samego projektu co zadanie.',
+                ],
             ]);
         }
 
         return $note;
     }
 
+    private function resolveStatus(Project $project, int $statusId): ProjectTaskStatus
+    {
+        $this->statusCatalog->ensureDefaults($project);
+        $status = $project->taskStatuses()->find($statusId);
+        if ($status === null) {
+            throw ValidationException::withMessages([
+                'project_task_status_id' => ['Status musi należeć do tego samego projektu co zadanie.'],
+            ]);
+        }
+
+        return $status;
+    }
+
+    private function ensureTaskStatus(ProjectTask $task): void
+    {
+        if ($task->project_task_status_id !== null) {
+            return;
+        }
+        $key = $task->completed_at === null
+            ? ProjectTaskStatus::KEY_NOT_STARTED
+            : ProjectTaskStatus::KEY_COMPLETED;
+        $task->update([
+            'project_task_status_id' => $this->statusCatalog->default($task->project, $key)->id,
+        ]);
+        $task->refresh();
+    }
+
+    private function isCompletedStatus(ProjectTaskStatus $status): bool
+    {
+        return $status->category === ProjectTaskStatus::CATEGORY_COMPLETED;
+    }
+
+    private function nextSortOrder(ProjectTask $task, ProjectTaskStatus $status): int
+    {
+        return (ProjectTask::query()
+            ->where('project_id', $task->project_id)
+            ->where('project_task_status_id', $status->id)
+            ->whereKeyNot($task->id)
+            ->lockForUpdate()
+            ->max('sort_order') ?? -1) + 1;
+    }
+
+    /** @param array<int, int> $requestedIds
+     * @param  array<int, int>  $scopeIds
+     */
+    private function assertCompleteOrder(array $requestedIds, array $scopeIds, bool $changed = false): void
+    {
+        $sortedRequestedIds = $requestedIds;
+        $sortedScopeIds = $scopeIds;
+        sort($sortedRequestedIds);
+        sort($sortedScopeIds);
+        if ($sortedRequestedIds === $sortedScopeIds) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'task_ids' => [$changed
+                ? 'Lista zadań zmieniła się. Odśwież dane i spróbuj ponownie.'
+                : 'Kolejność musi zawierać dokładnie wszystkie zadania wybranego statusu.'],
+        ]);
+    }
+
     private function applyStatusScope(Builder|Relation $query, string $status): Builder|Relation
     {
         return match ($status) {
-            'active' => $query->whereNull('completed_at'),
-            'completed' => $query->whereNotNull('completed_at'),
+            'active' => $query->whereHas('status', fn (Builder $statusQuery) => $statusQuery
+                ->where('category', '!=', ProjectTaskStatus::CATEGORY_COMPLETED)),
+            'completed' => $query->whereHas('status', fn (Builder $statusQuery) => $statusQuery
+                ->where('category', ProjectTaskStatus::CATEGORY_COMPLETED)),
             default => $query,
         };
     }
@@ -236,17 +333,32 @@ class ProjectTaskController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function tasksFor(Project $project, string $status, ?int $noteId = null): array
     {
-        $query = $project->tasks()->with('note:id,title');
+        $query = $project->tasks()->with(['notes:id,title', 'status']);
         $this->applyStatusScope($query, $status);
-
         if ($noteId !== null) {
-            $query->where('project_note_id', $noteId);
-        }
-        if ($status === 'all') {
-            $query->orderByRaw('CASE WHEN completed_at IS NULL THEN 0 ELSE 1 END');
+            $query->whereHas('notes', fn (Builder $noteQuery) => $noteQuery->whereKey($noteId));
         }
 
-        return $query
+        return $query->get()
+            ->sortBy(fn (ProjectTask $task): string => sprintf(
+                '%01d-%010d-%010d-%010d',
+                $task->is_pinned ? 0 : 1,
+                $task->status?->sort_order ?? PHP_INT_MAX,
+                $task->sort_order,
+                $task->id,
+            ))
+            ->map(fn (ProjectTask $task): array => $this->taskResponse($task))
+            ->values()
+            ->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function tasksForStatus(Project $project, ProjectTaskStatus $status): array
+    {
+        return $project->tasks()
+            ->where('project_task_status_id', $status->id)
+            ->with(['notes:id,title', 'status'])
+            ->orderByDesc('is_pinned')
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
@@ -257,19 +369,34 @@ class ProjectTaskController extends Controller
     /** @return array<string, mixed> */
     private function taskResponse(ProjectTask $task): array
     {
-        $task->loadMissing('note:id,title');
+        $task->loadMissing(['notes:id,title', 'status']);
+
+        $notes = $task->notes
+            ->sortBy('id')
+            ->values()
+            ->map(fn (ProjectNote $note): array => [
+                'id' => $note->id,
+                'title' => $note->title,
+            ])
+            ->all();
 
         return [
             'id' => $task->id,
             'project_id' => $task->project_id,
-            'project_note_id' => $task->project_note_id,
-            'note' => $task->note === null ? null : [
-                'id' => $task->note->id,
-                'title' => $task->note->title,
+            'project_note_ids' => array_column($notes, 'id'),
+            'project_task_status_id' => $task->project_task_status_id,
+            'status' => $task->status === null ? null : [
+                'id' => $task->status->id,
+                'system_key' => $task->status->system_key,
+                'name' => $task->status->name,
+                'category' => $task->status->category,
+                'sort_order' => $task->status->sort_order,
             ],
+            'notes' => $notes,
             'title' => $task->title,
             'content' => $task->content,
-            'is_completed' => $task->completed_at !== null,
+            'is_pinned' => $task->is_pinned,
+            'is_completed' => $task->status?->category === ProjectTaskStatus::CATEGORY_COMPLETED,
             'completed_at' => $task->completed_at,
             'due_date' => $task->due_date?->format('Y-m-d'),
             'sort_order' => $task->sort_order,

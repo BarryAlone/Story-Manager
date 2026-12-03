@@ -11,13 +11,20 @@
 
 ## Później
 
+- [ ] Niski priorytet: usunąć zbędny poziomy scrollbar pojawiający się podczas dodawania nowego wiersza na liście zadań.
 - [ ] Zaplanować kontrolowany dostęp do plików obrazów przed wprowadzeniem prywatnych materiałów.
 - [ ] Po MVP zdecydować, czy i kiedy wdrożyć weryfikację adresu e-mail.
 
 ## Zakończone
 
+- [x] Dodano rozszerzalne kolumny listy notatek oraz kolumnę do podłączania wielu zadań; jedno zadanie może być współdzielone przez wiele notatek.
+- [x] Dodano chronologiczne listy notatek i zadań, przypinanie z powrotem na pierwotne miejsce oraz zbiorcze przypinanie i usuwanie zaznaczonych wierszy.
+- [x] Dodano projektowy katalog czterech statusów zadań w trzech kategoriach oraz board grupowany według etapów.
+- [x] Dodano pełne strony zadań z autosave oraz pełne i szybkie tworzenie notatek i zadań we wszystkich widokach kolekcji.
+- [x] Uporządkowano notatki i zadania we wspólnym layoucie kolekcji z osobnymi trasami, wyszukiwaniem i zapamiętywanymi widokami.
+- [x] Zintegrowano zadania projektu z edytorem notatki przy zachowaniu wspólnego globalnego widoku „Zadania”.
 - [x] Przekształcono wpisy checklisty w pełnoprawne zadania projektu z opcjonalnym przypisaniem do notatki.
-- [x] Dodano frontend notatek projektu z widokami listy i boardu, autosave oraz wspólną checklistą „Do zrobienia”.
+- [x] Dodano collection-first frontend notatek z listą, galerią, osobnymi stronami dokumentów, autosave i globalnym widokiem zadań.
 - [x] Dodano backendowy fundament notatek projektu i wspólnej checklisty „Do zrobienia”.
 - [x] Podłączono galerię obrazów do wiki-like szczegółów postaci wraz z lightboxem i panelem zarządzania.
 - [x] Dodano backendowy fundament galerii postaci z podpisami, kolejnością, chronionym API i bezpiecznym cyklem życia plików.

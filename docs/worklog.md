@@ -2,6 +2,42 @@
 
 Kolejne wpisy należy dodawać na początku pliku według układu: data, zakres, wynik i testy.
 
+## 2026-12-02 — Rozszerzalne kolumny listy notatek
+
+- Zakres: menu dodawania kolumn w nagłówku tabeli, projektowa preferencja widoczności oraz pierwsza kolumna relacyjna „Zadania”.
+- Wynik: kolumnę można pokazać także przy braku wcześniejszych powiązań. Kliknięcie komórki otwiera listę wybranych oraz dostępnych zadań, pozwala przejść do szczegółów i zmieniać powiązanie akcjami `+`/`−`. Ten sam selektor „Wybrane” i „Wybierz więcej” jest współdzielony przez tabelę oraz szczegóły notatki. Relacja wiele-do-wielu pozwala użyć jednego zadania w kilku notatkach, a szczegóły zadania pokazują wszystkie powiązane notatki. Tabele mają jedną wspólną kolumnę nagłówka i akcji, wybór wierszy znajduje się poza ich obramowaniem, a przypinanie jest dostępne bezpośrednio przy nazwie. Cztery etapy zadań otrzymały spójne, lekkie oznaczenia kolorystyczne w tabelach, notatkach, szczegółach i boardzie. Lista zadań pozwala zmieniać termin bez otwierania dokumentu, a komórka notatek rozwija pełną listę powiązań. Board nie powiela nazwy statusu na każdej karcie, a kolumna zadań notatki wykorzystuje całą dostępną szerokość przed pokazaniem licznika `+N`. Tytuły notatek i zadań są edytowane bezpośrednio w tabeli, a osobna kontekstowa akcja otwiera pełny dokument. Rejestr typów kolumn stanowi punkt rozszerzenia dla kolejnych encji bez zmiany obecnego API.
+- Testy: testy notatek, zadań i migracji — 17 testów i 172 asercje; pełny PHPUnit — 251 testów i 1730 asercji; Pint, lint i build React SPA oraz `git diff --check` zakończone powodzeniem. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
+## 2026-12-01 — Chronologia i akcje zbiorcze list
+
+- Zakres: kolejność notatek i zadań od najstarszych, przypinanie bez utraty naturalnej pozycji, dyskretny wybór wielu wierszy oraz zbiorcze przypinanie i usuwanie.
+- Wynik: stan zadania znajduje się bezpośrednio po nazwie i pozostaje rozwijanym, ale wizualnie uproszczonym polem; checkboxy pojawiają się kontekstowo w osobnej kolumnie listy, a board i galeria zachowują dotychczasowe interakcje.
+- Testy: testy notatek, zadań i migracji — 17 testów i 158 asercji; pełny PHPUnit — 251 testów i 1716 asercji; lint i build React SPA oraz `git diff --check` zakończone powodzeniem. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
+## 2026-12-01 — Etapy zadań projektu
+
+- Zakres: projektowy katalog statusów, migracja istniejących zadań, synchronizacja daty wykonania oraz przełączenie tabeli, boardu i dokumentu zadania na cztery etapy MVP.
+- Wynik: zadania korzystają ze statusów „Nierozpoczęte”, „Następne”, „W trakcie” i „Wykonane”; board buduje z nich kolumny, a model rozróżnia kategorie `to_do`, `in_progress` i `completed` bez udostępniania jeszcze zarządzania katalogiem.
+- Testy: testy notatek, zadań i migracji — 15 testów i 143 asercje; pełny PHPUnit — 249 testów i 1701 asercji; lint i build React SPA zakończone powodzeniem. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
+## 2026-12-01 — Dokumenty zadań i dwa przepływy tworzenia
+
+- Zakres: osobna trasa i dokument zadania, częściowy autosave tytułu, treści, terminu i notatki, przejścia między relacjami oraz pełne i szybkie tworzenie w tabelach, galerii i boardzie.
+- Wynik: zadanie można otworzyć z tabeli, boardu albo chipa notatki, zmienić jego stan i relację z notatką oraz wrócić do zapamiętanego widoku kolekcji. Główne przyciski tworzą dokumenty z fokusem na tytule, a kompaktowe formularze `Enter`/`Escape` pozostawiają użytkownika w bieżącym widoku.
+- Testy: lint i build React SPA zakończone powodzeniem; testy notatek i zadań — 13 testów i 117 asercji; pełny PHPUnit — 247 testów i 1675 asercji; `git diff --check` bez błędów. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
+## 2026-11-27 — Wspólny layout kolekcji notatek i zadań
+
+- Zakres: wspólny pasek wyszukiwania i przełącznik tras, osobne paski kolekcji, lista i galeria notatek, tabela i board zadań oraz bezpieczne preferencje widoków w `localStorage`.
+- Wynik: `/notes`, `/tasks` i `/notes/:noteId` korzystają ze wspólnego layoutu, wyszukiwanie obejmuje wyłącznie aktywny typ danych, a lokalnie zapamiętane widoki nie są resetowane przy przełączaniu ani odświeżeniu. Widok zadań zachowuje filtry, tworzenie, wykonanie, ponowne otwarcie, terminy, kolejność i powiązania z notatkami.
+- Testy: lint i build React SPA zakończone powodzeniem; testy notatek i zadań — 13 testów i 117 asercji; pełny PHPUnit — 247 testów i 1675 asercji; `git diff --check` bez błędów. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
+## 2026-11-26 — Zadania powiązane z notatkami w SPA
+
+- Zakres: collection-first widoki listy i galerii, osobna trasa dokumentu oraz kompaktowa właściwość relacyjna zadań z tworzeniem, podłączaniem i odłączaniem.
+- Wynik: kolekcja nie montuje już bocznej listy ani stałego edytora; bezpośredni URL pobiera pojedynczą notatkę z obsługą błędu, a tworzenie przechodzi od razu do dokumentu. Zadania są prezentowane jako chipy z responsywnym `+N`, globalny widok „Zadania” i kolekcja używają jednego pobrania, a przypinanie notatki jest dostępne jako ikona w nagłówku dokumentu.
+- Testy: lint i build React SPA zakończone powodzeniem; testy notatek i zadań — 13 testów i 117 asercji; pełny PHPUnit — 247 testów i 1675 asercji; `git diff --check` bez błędów. Build zachowuje znane, nieblokujące ostrzeżenie o chunku większym niż 500 kB.
+
 ## 2026-11-24 — Pełnoprawne zadania projektu
 
 - Zakres: migracja poprzednich wpisów checklisty do `project_tasks`, relacja zadania z opcjonalną notatką, nowy chroniony kontrakt API oraz przełączenie istniejącego widoku „Do zrobienia” na tytuły i endpointy zadań.

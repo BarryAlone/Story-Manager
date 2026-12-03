@@ -4,13 +4,19 @@ import { isAbortError, projectTasksApi } from './notesApi';
 
 function sortItems(items) {
   return [...items].sort((first, second) => {
-    if (first.is_completed !== second.is_completed) return first.is_completed ? 1 : -1;
+    if (first.is_pinned !== second.is_pinned) return first.is_pinned ? -1 : 1;
+
+    const statusDifference = (first.status?.sort_order ?? Number.MAX_SAFE_INTEGER)
+      - (second.status?.sort_order ?? Number.MAX_SAFE_INTEGER);
+    if (statusDifference !== 0) return statusDifference;
     return first.sort_order - second.sort_order || first.id - second.id;
   });
 }
 
 export default function useProjectTasks(projectId) {
   const [items, setItems] = useState([]);
+  const [itemsProjectId, setItemsProjectId] = useState(projectId);
+  const [statuses, setStatuses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [operationError, setOperationError] = useState('');
@@ -33,11 +39,17 @@ export default function useProjectTasks(projectId) {
     setIsLoading(true);
     setLoadError('');
     setItems([]);
+    setStatuses([]);
+    setItemsProjectId(requestedProjectId);
 
     try {
-      const loadedItems = await projectTasksApi.list(requestedProjectId, controller.signal);
+      const [loadedItems, loadedStatuses] = await Promise.all([
+        projectTasksApi.list(requestedProjectId, controller.signal),
+        projectTasksApi.statuses(requestedProjectId, controller.signal),
+      ]);
       if (sequence !== sequenceRef.current || currentProjectIdRef.current !== requestedProjectId) return;
       setItems(sortItems(loadedItems));
+      setStatuses(loadedStatuses);
     } catch (error) {
       if (isAbortError(error) || sequence !== sequenceRef.current) return;
       setLoadError(error.message || 'Nie udało się pobrać zadań.');
@@ -74,9 +86,31 @@ export default function useProjectTasks(projectId) {
     }
   }, []);
 
-  const createItem = useCallback((title) => runOperation('create', async () => {
+  const mergeItems = useCallback((loadedItems, requestedProjectId) => {
+    if (currentProjectIdRef.current !== requestedProjectId) return;
+    setItemsProjectId(requestedProjectId);
+    setItems((current) => {
+      const merged = new Map(current.map((item) => [item.id, item]));
+      loadedItems.forEach((item) => merged.set(item.id, item));
+      return sortItems([...merged.values()]);
+    });
+  }, []);
+
+  const loadItemsForNote = useCallback(async (noteId, signal) => {
     const requestedProjectId = projectId;
-    const created = await projectTasksApi.create(requestedProjectId, { title });
+    const loadedItems = await projectTasksApi.list(requestedProjectId, signal, {
+      projectNoteId: noteId,
+    });
+    if (currentProjectIdRef.current !== requestedProjectId) {
+      throw new DOMException('Żądanie anulowane.', 'AbortError');
+    }
+    mergeItems(loadedItems, requestedProjectId);
+    return loadedItems;
+  }, [mergeItems, projectId]);
+
+  const createItem = useCallback((title, values = {}) => runOperation('create', async () => {
+    const requestedProjectId = projectId;
+    const created = await projectTasksApi.create(requestedProjectId, { title, ...values });
     if (currentProjectIdRef.current === requestedProjectId) {
       setItems((current) => sortItems([...current, created]));
     }
@@ -111,8 +145,8 @@ export default function useProjectTasks(projectId) {
 
   const moveItem = useCallback((item, direction) => runOperation(`order-${item.id}`, async () => {
     const requestedProjectId = projectId;
-    const status = item.is_completed ? 'completed' : 'active';
-    const group = items.filter((entry) => entry.is_completed === item.is_completed);
+    const statusId = item.project_task_status_id;
+    const group = items.filter((entry) => entry.project_task_status_id === statusId);
     const currentIndex = group.findIndex((entry) => entry.id === item.id);
     const targetIndex = currentIndex + direction;
     if (currentIndex < 0 || targetIndex < 0 || targetIndex >= group.length) return;
@@ -121,36 +155,65 @@ export default function useProjectTasks(projectId) {
     [reordered[currentIndex], reordered[targetIndex]] = [reordered[targetIndex], reordered[currentIndex]];
     const updatedGroup = await projectTasksApi.reorder(
       requestedProjectId,
-      status,
+      statusId,
       reordered.map((entry) => entry.id),
     );
 
     if (currentProjectIdRef.current === requestedProjectId) {
       setItems((current) => sortItems([
-        ...current.filter((entry) => entry.is_completed !== item.is_completed),
+        ...current.filter((entry) => entry.project_task_status_id !== statusId),
         ...updatedGroup,
       ]));
     }
   }), [items, projectId, runOperation]);
 
+  const visibleItems = useMemo(
+    () => (itemsProjectId === projectId ? items : []),
+    [items, itemsProjectId, projectId],
+  );
   const groups = useMemo(() => ({
-    active: items.filter((item) => !item.is_completed),
-    completed: items.filter((item) => item.is_completed),
-  }), [items]);
+    active: visibleItems.filter((item) => !item.is_completed),
+    completed: visibleItems.filter((item) => item.is_completed),
+  }), [visibleItems]);
+  const statusGroups = useMemo(() => new Map(
+    statuses.map((status) => [
+      status.id,
+      visibleItems.filter((item) => item.project_task_status_id === status.id),
+    ]),
+  ), [statuses, visibleItems]);
+
+  const updateNoteReference = useCallback((note) => {
+    setItems((current) => current.map((item) => (
+      item.project_note_ids.some((noteId) => Number(noteId) === Number(note.id))
+        ? {
+            ...item,
+            notes: item.notes.map((linkedNote) => (
+              Number(linkedNote.id) === Number(note.id)
+                ? { id: note.id, title: note.title }
+                : linkedNote
+            )),
+          }
+        : item
+    )));
+  }, []);
 
   return {
-    items,
+    items: visibleItems,
     groups,
+    statuses,
+    statusGroups,
     isLoading,
     loadError,
     operationError,
     pendingIds,
     loadItems,
+    loadItemsForNote,
     createItem,
     updateItem,
     toggleItem,
     deleteItem,
     moveItem,
+    updateNoteReference,
     clearOperationError: () => setOperationError(''),
   };
 }

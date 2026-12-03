@@ -1,28 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 
-import NoteBoard from './NoteBoard';
-import NoteEditor from './NoteEditor';
+import NoteGallery from './NoteGallery';
 import NoteList from './NoteList';
-import ProjectTasks from './ProjectTasks';
+import CollectionFilterMenu from './CollectionFilterMenu';
+import useNoteListColumns from './useNoteListColumns';
 import useProjectNotes from './useProjectNotes';
-import './projectNotes.css';
+import useProjectTasks from './useProjectTasks';
+import useStoredViewPreference from './useStoredViewPreference';
+
+const NOTE_VIEWS = ['list', 'gallery'];
 
 export default function ProjectNotesPage() {
   const { projectId } = useParams();
-  const [mode, setMode] = useState('notes');
-  const [notesView, setNotesView] = useState('list');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeNote, setActiveNote] = useState(null);
-  const [openingNoteId, setOpeningNoteId] = useState(null);
-  const [selectionError, setSelectionError] = useState('');
-  const openControllerRef = useRef(null);
-  const flushRef = useRef(async () => true);
+  const navigate = useNavigate();
+  const { searchQuery, setSearchQuery } = useOutletContext();
+  const [notesView, setNotesView] = useStoredViewPreference(
+    'story-manager:notes:view:v1',
+    NOTE_VIEWS,
+    'list',
+  );
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [order, setOrder] = useState('oldest');
+  const tasksController = useProjectTasks(projectId);
   const {
     clearMutationError,
     createNote,
     deleteNote,
-    getNote,
     isLoading,
     isMutating,
     loadError,
@@ -32,92 +36,60 @@ export default function ProjectNotesPage() {
     updateNote,
   } = useProjectNotes(projectId);
 
-  useEffect(() => {
-    openControllerRef.current?.abort();
-    Promise.resolve().then(() => {
-      setActiveNote(null);
-      setOpeningNoteId(null);
-      setSelectionError('');
-    });
-    return () => openControllerRef.current?.abort();
-  }, [projectId]);
-
-  const registerFlush = useCallback((flush) => {
-    flushRef.current = flush || (async () => true);
-  }, []);
-
   const filteredNotes = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase('pl-PL');
-    if (!query) return notes;
-    return notes.filter((note) => note.title.toLocaleLowerCase('pl-PL').includes(query));
-  }, [notes, searchQuery]);
+    const matchingNotes = query
+      ? notes.filter((note) => note.title.toLocaleLowerCase('pl-PL').includes(query))
+      : notes;
+    return [...matchingNotes].sort((first, second) => {
+      if (first.is_pinned !== second.is_pinned) return first.is_pinned ? -1 : 1;
+      const difference = new Date(first.created_at) - new Date(second.created_at);
+      return (order === 'oldest' ? difference : -difference)
+        || (order === 'oldest' ? first.id - second.id : second.id - first.id);
+    });
+  }, [notes, order, searchQuery]);
 
-  const loadNoteSelection = useCallback(async (noteId) => {
-    openControllerRef.current?.abort();
-    const controller = new AbortController();
-    openControllerRef.current = controller;
-    setOpeningNoteId(noteId);
-    setSelectionError('');
+  const tasksByNoteId = useMemo(() => {
+    const grouped = new Map();
+    tasksController.items.forEach((task) => {
+      task.project_note_ids.forEach((noteIdValue) => {
+        const noteId = Number(noteIdValue);
+        grouped.set(noteId, [...(grouped.get(noteId) || []), task]);
+      });
+    });
+    return grouped;
+  }, [tasksController.items]);
+  const hasLinkedTasks = notes.some((note) => (tasksByNoteId.get(note.id) || []).length > 0);
+  const defaultColumnIds = useMemo(() => (hasLinkedTasks ? ['tasks'] : []), [hasLinkedTasks]);
+  const { activeColumnIds, toggleColumn } = useNoteListColumns(projectId, defaultColumnIds);
+  const showTaskColumn = activeColumnIds.includes('tasks');
 
-    try {
-      const note = await getNote(noteId, controller.signal);
-      setActiveNote(note);
-      setNotesView('list');
-    } catch (error) {
-      if (error?.name !== 'AbortError') {
-        setSelectionError(error.message || 'Nie udało się otworzyć notatki.');
-      }
-    } finally {
-      if (openControllerRef.current === controller) setOpeningNoteId(null);
-    }
-  }, [getNote]);
+  const visibleSelectedIds = useMemo(() => new Set(
+    filteredNotes.filter((note) => selectedIds.has(note.id)).map((note) => note.id),
+  ), [filteredNotes, selectedIds]);
 
-  const openNote = useCallback(async (noteId) => {
-    if (activeNote?.id === noteId) {
-      setNotesView('list');
-      return;
-    }
-
-    const canContinue = await flushRef.current();
-    if (!canContinue) {
-      setSelectionError('Najpierw zapisz lub popraw bieżącą notatkę.');
-      return;
-    }
-
-    await loadNoteSelection(noteId);
-  }, [activeNote?.id, loadNoteSelection]);
-
-  const flushAndRefreshActiveNote = useCallback(async () => {
-    if (!(await flushRef.current())) return false;
-    if (!activeNote) return true;
-
-    try {
-      const refreshed = await getNote(activeNote.id);
-      setActiveNote(refreshed);
-      return true;
-    } catch (error) {
-      setSelectionError(error.message || 'Nie udało się odświeżyć zapisanej notatki.');
-      return false;
-    }
-  }, [activeNote, getNote]);
+  const openNote = (noteId, options) => navigate(`/project/${projectId}/notes/${noteId}`, options);
+  const openTask = (taskId) => navigate(`/project/${projectId}/tasks/${taskId}`);
 
   const createAndOpenNote = async () => {
-    if (!(await flushRef.current())) return;
+    if (isMutating) return;
     try {
       const created = await createNote();
-      setActiveNote(created);
-      setNotesView('list');
-      setMode('notes');
+      setSearchQuery('');
+      openNote(created.id, { state: { focusTitle: true } });
     } catch {
       // Komunikat jest prezentowany przez hook.
     }
   };
 
+  const quickCreateNote = async (title) => {
+    await createNote({ title });
+    setSearchQuery('');
+  };
+
   const togglePin = async (note) => {
-    if (!(await flushRef.current())) return;
     try {
-      const updated = await updateNote(note.id, { is_pinned: !note.is_pinned });
-      if (activeNote?.id === note.id) setActiveNote(updated);
+      await updateNote(note.id, { is_pinned: !note.is_pinned });
     } catch {
       // Komunikat jest prezentowany przez hook.
     }
@@ -127,144 +99,173 @@ export default function ProjectNotesPage() {
     if (!window.confirm(`Usunąć notatkę „${note.title}”?`)) return;
     try {
       await deleteNote(note.id);
-      if (activeNote?.id !== note.id) return;
-
-      const nextSummary = notes.find((entry) => entry.id !== note.id);
-      setActiveNote(null);
-      if (nextSummary) await loadNoteSelection(nextSummary.id);
+      await tasksController.loadItems();
+      setSelectedIds((current) => {
+        const next = new Set(current);
+        next.delete(note.id);
+        return next;
+      });
     } catch {
       // Komunikat jest prezentowany przez hook.
     }
   };
 
-  const changeMode = async (nextMode) => {
-    if (mode === nextMode) return;
-    if (mode === 'notes' && !(await flushAndRefreshActiveNote())) return;
-    setMode(nextMode);
+  const toggleSelection = (noteId) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(noteId)) next.delete(noteId);
+      else next.add(noteId);
+      return next;
+    });
   };
 
-  const changeNotesView = async (nextView) => {
-    if (notesView === nextView) return;
-    if (!(await flushAndRefreshActiveNote())) return;
+  const deleteSelected = async () => {
+    const selectedNotes = filteredNotes.filter((note) => selectedIds.has(note.id));
+    if (!selectedNotes.length || !window.confirm(`Usunąć zaznaczone notatki (${selectedNotes.length})?`)) return;
+    try {
+      await Promise.all(selectedNotes.map((note) => deleteNote(note.id)));
+      await tasksController.loadItems();
+      setSelectedIds(new Set());
+    } catch {
+      // Komunikat jest prezentowany przez hook.
+    }
+  };
+
+  const changeView = (nextView) => {
+    setSelectedIds(new Set());
     setNotesView(nextView);
   };
 
+  const toggleAllVisible = () => {
+    setSelectedIds((current) => {
+      const allVisibleSelected = filteredNotes.length > 0
+        && filteredNotes.every((note) => current.has(note.id));
+      const next = new Set(current);
+      filteredNotes.forEach((note) => {
+        if (allVisibleSelected) next.delete(note.id);
+        else next.add(note.id);
+      });
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const visibleIds = new Set(filteredNotes.map((note) => note.id));
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setSelectedIds((current) => {
+        const next = new Set([...current].filter((id) => visibleIds.has(id)));
+        if (next.size === current.size && [...next].every((id) => current.has(id))) return current;
+        return next;
+      });
+    });
+    return () => { cancelled = true; };
+  }, [filteredNotes]);
+
+  const attachTaskToNote = (note, task) => tasksController.updateItem(task.id, {
+    project_note_ids: [...task.project_note_ids, note.id],
+  });
+
+  const detachTaskFromNote = (note, task) => tasksController.updateItem(task.id, {
+    project_note_ids: task.project_note_ids.filter((noteId) => Number(noteId) !== Number(note.id)),
+  });
+
+  const updateNoteTitle = (note, title) => updateNote(note.id, { title });
+
   return (
-    <div className="project-notes-page">
-      <header className="project-notes-toolbar">
-        <div className="project-notes-toolbar__title">
+    <>
+      <header className="project-collection-header">
+        <div className="project-collection-header__title">
           <h1>Notatki</h1>
           <span>{notes.length} {notes.length === 1 ? 'notatka' : 'notatek'}</span>
         </div>
-
-        <div className="project-notes-segmented" aria-label="Tryb modułu">
-          <button
-            type="button"
-            className={mode === 'notes' ? 'is-active' : ''}
-            aria-pressed={mode === 'notes'}
-            onClick={() => changeMode('notes')}
-          >
-            Notatki
-          </button>
-          <button
-            type="button"
-            className={mode === 'tasks' ? 'is-active' : ''}
-            aria-pressed={mode === 'tasks'}
-            onClick={() => changeMode('tasks')}
-          >
-            Do zrobienia
-          </button>
-        </div>
-
-        {mode === 'notes' && (
-          <div className="project-notes-toolbar__actions">
-            <div className="project-notes-segmented" aria-label="Widok notatek">
-              <button
-                type="button"
-                className={notesView === 'list' ? 'is-active' : ''}
-                aria-pressed={notesView === 'list'}
-                onClick={() => changeNotesView('list')}
-              >
-                Lista
-              </button>
-              <button
-                type="button"
-                className={notesView === 'board' ? 'is-active' : ''}
-                aria-pressed={notesView === 'board'}
-                onClick={() => changeNotesView('board')}
-              >
-                Board
-              </button>
-            </div>
-            <button type="button" className="project-notes-primary" onClick={createAndOpenNote} disabled={isMutating}>
-              + Nowa notatka
-            </button>
-          </div>
-        )}
+        <button type="button" className="project-notes-primary" onClick={createAndOpenNote} disabled={isMutating}>
+          {isMutating ? 'Tworzenie…' : '+ Nowa notatka'}
+        </button>
       </header>
 
-      {(mutationError || selectionError) && (
+      <nav className="project-collection-controls" aria-label="Widok notatek">
+        <div className="project-notes-segmented">
+          <button type="button" className={notesView === 'list' ? 'is-active' : ''} aria-pressed={notesView === 'list'} onClick={() => changeView('list')}>
+            Lista
+          </button>
+          <button type="button" className={notesView === 'gallery' ? 'is-active' : ''} aria-pressed={notesView === 'gallery'} onClick={() => changeView('gallery')}>
+            Galeria
+          </button>
+        </div>
+        <CollectionFilterMenu
+          activeCount={order === 'newest' ? 1 : 0}
+          order={order}
+          onOrderChange={setOrder}
+          onReset={() => setOrder('oldest')}
+        />
+      </nav>
+
+      {mutationError && (
         <div className="project-notes-page__error" role="alert">
-          <span>{selectionError || mutationError}</span>
+          <span>{mutationError}</span>
           <button type="button" onClick={() => {
-            setSelectionError('');
             clearMutationError();
+            tasksController.clearOperationError();
           }} aria-label="Zamknij komunikat">×</button>
         </div>
       )}
 
-      {mode === 'tasks' ? (
-        <ProjectTasks projectId={projectId} />
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="project-notes-state">Ładowanie notatek…</div>
       ) : loadError ? (
         <div className="project-notes-state is-error" role="alert">
           <p>{loadError}</p>
           <button type="button" onClick={loadNotes}>Spróbuj ponownie</button>
         </div>
-      ) : notesView === 'board' ? (
-        <NoteBoard
-          notes={notes}
-          disabled={isMutating}
-          onOpen={openNote}
-          onDelete={removeNote}
-          onTogglePin={togglePin}
-        />
       ) : (
-        <div className="project-notes-workspace">
-          <NoteList
-            activeNoteId={activeNote?.id}
-            disabled={isMutating}
-            notes={filteredNotes}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onOpen={openNote}
-            onDelete={removeNote}
-            onTogglePin={togglePin}
-          />
-
-          <main className="project-notes-workspace__editor">
-            {openingNoteId ? (
-              <div className="project-notes-state">Otwieranie notatki…</div>
-            ) : activeNote ? (
-              <NoteEditor
-                note={activeNote}
-                disabled={isMutating}
-                onUpdate={updateNote}
-                onTogglePin={() => togglePin(activeNote)}
-                onDelete={() => removeNote(activeNote)}
-                registerFlush={registerFlush}
-              />
-            ) : (
-              <div className="project-notes-empty project-notes-empty--editor">
-                <h2>Wybierz notatkę</h2>
-                <p>Otwórz istniejącą notatkę z listy albo utwórz nową.</p>
-                <button type="button" onClick={createAndOpenNote}>Nowa notatka</button>
-              </div>
-            )}
-          </main>
-        </div>
+        <main className="project-notes-collection">
+          {filteredNotes.length === 0 && (
+            <div className="project-notes-empty project-notes-empty--collection">
+              <h2>{searchQuery ? 'Brak wyników' : 'Nie ma jeszcze notatek'}</h2>
+              <p>{searchQuery ? 'Zmień wyszukiwaną frazę.' : 'Utwórz pierwszy dokument projektu.'}</p>
+            </div>
+          )}
+          {notesView === 'gallery' ? (
+            <NoteGallery
+              notes={filteredNotes}
+              tasksByNoteId={tasksByNoteId}
+              disabled={isMutating}
+              onOpen={openNote}
+              onDelete={removeNote}
+              onDeleteSelected={deleteSelected}
+              onTogglePin={togglePin}
+              onQuickCreate={quickCreateNote}
+            />
+          ) : (
+            <NoteList
+              activeColumnIds={activeColumnIds}
+              notes={filteredNotes}
+              tasksByNoteId={tasksByNoteId}
+              showTaskColumn={showTaskColumn}
+              allTasks={tasksController.items}
+              isTaskLoading={tasksController.isLoading}
+              taskOperationError={tasksController.operationError || tasksController.loadError}
+              pendingTaskIds={tasksController.pendingIds}
+              disabled={isMutating}
+              onAttachTask={attachTaskToNote}
+              onDetachTask={detachTaskFromNote}
+              onOpen={openNote}
+              onOpenTask={openTask}
+              onOpenTaskSelector={tasksController.clearOperationError}
+              onDelete={removeNote}
+              onTogglePin={togglePin}
+              onToggleColumn={toggleColumn}
+              onUpdateTitle={updateNoteTitle}
+              onToggleSelection={toggleSelection}
+              onToggleSelectionAll={toggleAllVisible}
+              selectedIds={visibleSelectedIds}
+              onQuickCreate={quickCreateNote}
+            />
+          )}
+        </main>
       )}
-    </div>
+    </>
   );
 }

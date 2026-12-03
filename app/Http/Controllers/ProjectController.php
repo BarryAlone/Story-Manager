@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CharacterGalleryImage;
 use App\Models\Project;
 use App\Models\WorldElement;
+use App\Services\ProjectTaskStatusCatalog;
 use App\Services\PublicImageStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,10 @@ use Throwable;
 
 class ProjectController extends Controller
 {
-    public function __construct(private readonly PublicImageStorage $imageStorage) {}
+    public function __construct(
+        private readonly PublicImageStorage $imageStorage,
+        private readonly ProjectTaskStatusCatalog $taskStatusCatalog,
+    ) {}
 
     public function index(Request $request)
     {
@@ -46,7 +50,12 @@ class ProjectController extends Controller
                 $validated['project_image'] = $newImagePath;
             }
 
-            $project = DB::transaction(fn () => Project::create($validated));
+            $project = DB::transaction(function () use ($validated): Project {
+                $project = Project::create($validated);
+                $this->taskStatusCatalog->ensureDefaults($project);
+
+                return $project;
+            });
         } catch (Throwable $error) {
             $this->imageStorage->delete($newImagePath);
 

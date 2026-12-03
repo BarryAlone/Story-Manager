@@ -4,14 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProjectTask extends Model
 {
     protected $fillable = [
         'project_id',
-        'project_note_id',
+        'project_task_status_id',
         'title',
         'content',
+        'is_pinned',
         'completed_at',
         'due_date',
         'sort_order',
@@ -20,6 +22,7 @@ class ProjectTask extends Model
     protected function casts(): array
     {
         return [
+            'is_pinned' => 'boolean',
             'completed_at' => 'datetime',
             'due_date' => 'date:Y-m-d',
             'sort_order' => 'integer',
@@ -31,8 +34,13 @@ class ProjectTask extends Model
         return $this->belongsTo(Project::class);
     }
 
-    public function note(): BelongsTo
+    public function notes(): BelongsToMany
     {
-        return $this->belongsTo(ProjectNote::class, 'project_note_id');
+        return $this->belongsToMany(ProjectNote::class, 'project_note_task')->withTimestamps();
+    }
+
+    public function status(): BelongsTo
+    {
+        return $this->belongsTo(ProjectTaskStatus::class, 'project_task_status_id');
     }
 }

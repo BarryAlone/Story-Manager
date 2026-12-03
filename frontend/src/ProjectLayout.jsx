@@ -13,10 +13,11 @@ function ProjectLayout() {
   const location = useLocation();
   const isCharacterList = location.pathname === `/project/${projectId}/characters`;
   const isCharacterView = location.pathname.startsWith(`/project/${projectId}/characters`);
-  const isFullscreenView = isCharacterList || [
+  const isNotesView = location.pathname.startsWith(`/project/${projectId}/notes`)
+    || location.pathname.startsWith(`/project/${projectId}/tasks`);
+  const isFullscreenView = isCharacterList || isNotesView || [
     `/project/${projectId}/inspirations`,
     `/project/${projectId}/world-elements`,
-    `/project/${projectId}/notes`,
   ].includes(location.pathname);
   const [projectName, setProjectName] = useState('Ładowanie...');
 
@@ -108,7 +109,9 @@ function ProjectLayout() {
         </NavLink>
 
         <NavLink to={`/project/${projectId}/notes`} title="Notatki" className="sidebar-icon">
-          {({ isActive }) => <NotesIcon isActive={isActive} />}
+          {({ isActive }) => (
+            <NotesIcon isActive={isActive || location.pathname.startsWith(`/project/${projectId}/tasks`)} />
+          )}
         </NavLink>
         
       </nav>

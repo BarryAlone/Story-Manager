@@ -73,11 +73,32 @@ export const projectNotesApi = {
 };
 
 export const projectTasksApi = {
-  list(projectId, signal) {
+  statuses(projectId, signal) {
     return jsonRequest(
-      `/api/projects/${projectId}/tasks?status=all`,
+      `/api/projects/${projectId}/task-statuses`,
+      { signal },
+      'Nie udało się pobrać statusów zadań.',
+    );
+  },
+
+  list(projectId, signal, filters = {}) {
+    const parameters = new URLSearchParams({ status: filters.status || 'all' });
+    if (filters.projectNoteId !== undefined && filters.projectNoteId !== null) {
+      parameters.set('project_note_id', filters.projectNoteId);
+    }
+
+    return jsonRequest(
+      `/api/projects/${projectId}/tasks?${parameters.toString()}`,
       { signal },
       'Nie udało się pobrać zadań.',
+    );
+  },
+
+  show(taskId, signal) {
+    return jsonRequest(
+      `/api/project-tasks/${taskId}`,
+      { signal },
+      'Nie udało się pobrać zadania.',
     );
   },
 
@@ -120,13 +141,13 @@ export const projectTasksApi = {
     );
   },
 
-  reorder(projectId, status, itemIds, signal) {
+  reorder(projectId, statusId, itemIds, signal) {
     return jsonRequest(
       `/api/projects/${projectId}/tasks/order`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, task_ids: itemIds }),
+        body: JSON.stringify({ project_task_status_id: statusId, task_ids: itemIds }),
         signal,
       },
       'Nie udało się zmienić kolejności zadań.',

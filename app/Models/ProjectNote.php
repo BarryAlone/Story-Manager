@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProjectNote extends Model
 {
@@ -27,8 +27,8 @@ class ProjectNote extends Model
         return $this->belongsTo(Project::class);
     }
 
-    public function tasks(): HasMany
+    public function tasks(): BelongsToMany
     {
-        return $this->hasMany(ProjectTask::class);
+        return $this->belongsToMany(ProjectTask::class, 'project_note_task')->withTimestamps();
     }
 }
