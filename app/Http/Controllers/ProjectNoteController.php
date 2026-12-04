@@ -24,8 +24,8 @@ class ProjectNoteController extends Controller
 
         $notes = $project->projectNotes()
             ->orderByDesc('is_pinned')
-            ->orderByDesc('updated_at')
-            ->orderByDesc('id')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get()
             ->map(fn (ProjectNote $note): array => $this->noteResponse($note, includeContent: false));
 

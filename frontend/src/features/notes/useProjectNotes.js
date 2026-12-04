@@ -6,8 +6,8 @@ function sortNotes(notes) {
   return [...notes].sort((first, second) => {
     if (first.is_pinned !== second.is_pinned) return first.is_pinned ? -1 : 1;
 
-    const dateDifference = new Date(second.updated_at) - new Date(first.updated_at);
-    return dateDifference || second.id - first.id;
+    const dateDifference = new Date(first.created_at) - new Date(second.created_at);
+    return dateDifference || first.id - second.id;
   });
 }
 
@@ -109,7 +109,7 @@ export default function useProjectNotes(projectId) {
       const exists = current.notes.some((note) => note.id === updated.id);
       const notes = exists
         ? current.notes.map((note) => (note.id === updated.id ? { ...note, ...updated } : note))
-        : [updated, ...current.notes];
+        : [...current.notes, updated];
 
       return { ...current, notes: sortNotes(notes) };
     });
@@ -124,11 +124,11 @@ export default function useProjectNotes(projectId) {
     return note;
   }, [projectId]);
 
-  const createNote = useCallback(() => runMutation(async () => {
+  const createNote = useCallback((values = {}) => runMutation(async () => {
     const requestedProjectId = projectId;
     const note = await projectNotesApi.create(requestedProjectId, {
-      title: 'Nowa notatka',
-      content: '',
+      title: values.title || 'Nowa notatka',
+      content: values.content || '',
     });
     updateCollection(requestedProjectId, note);
     return note;

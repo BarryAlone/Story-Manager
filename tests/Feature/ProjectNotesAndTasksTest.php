@@ -6,7 +6,9 @@ use App\Models\Chapter;
 use App\Models\Project;
 use App\Models\ProjectNote;
 use App\Models\ProjectTask;
+use App\Models\ProjectTaskStatus;
 use App\Models\User;
+use App\Services\ProjectTaskStatusCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -20,7 +22,7 @@ class ProjectNotesAndTasksTest extends TestCase
     {
         [$user, $project] = $this->projectForUser();
         $note = $this->noteFor($project);
-        $task = $this->taskFor($project, ['project_note_id' => $note->id]);
+        $task = $this->taskFor($project, ['project_note_ids' => [$note->id]]);
         $chapter = Chapter::create([
             'project_id' => $project->id,
             'name' => 'Rozdział',
@@ -28,14 +30,21 @@ class ProjectNotesAndTasksTest extends TestCase
         ]);
 
         $this->assertTrue(Schema::hasColumns('project_tasks', [
-            'id', 'project_id', 'project_note_id', 'title', 'content', 'completed_at',
-            'due_date', 'sort_order', 'created_at', 'updated_at',
+            'id', 'project_id', 'project_task_status_id', 'title', 'content', 'is_pinned', 'completed_at',
+            'due_date', 'reminder_enabled', 'sort_order', 'created_at', 'updated_at',
+        ]));
+        $this->assertFalse(Schema::hasColumn('project_tasks', 'project_note_id'));
+        $this->assertTrue(Schema::hasColumns('project_note_task', [
+            'project_note_id', 'project_task_id', 'created_at', 'updated_at',
+        ]));
+        $this->assertTrue(Schema::hasColumns('project_task_statuses', [
+            'id', 'project_id', 'system_key', 'name', 'category', 'sort_order',
         ]));
         $this->assertTrue(Schema::hasColumn('chapters', 'notes'));
         $this->assertTrue($project->tasks->contains($task));
         $this->assertTrue($note->tasks->contains($task));
         $this->assertTrue($task->project->is($project));
-        $this->assertTrue($task->note->is($note));
+        $this->assertTrue($task->notes->contains($note));
         $this->assertSame('Niezależna notatka rozdziału', $chapter->fresh()->notes);
         $this->assertSame($user->id, $project->user_id);
     }
@@ -89,9 +98,12 @@ class ProjectNotesAndTasksTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('title', 'Opisać finał')
             ->assertJsonPath('due_date', '2026-12-15')
-            ->assertJsonPath('project_note_id', null)
-            ->assertJsonPath('note', null)
+            ->assertJsonPath('project_note_ids', [])
+            ->assertJsonPath('is_pinned', false)
+            ->assertJsonPath('notes', [])
             ->assertJsonPath('is_completed', false)
+            ->assertJsonPath('status.system_key', ProjectTaskStatus::KEY_NOT_STARTED)
+            ->assertJsonPath('status.category', ProjectTaskStatus::CATEGORY_TO_DO)
             ->assertJsonPath('sort_order', 0);
         $taskId = $created->json('id');
         $this->assertStringContainsString('<strong>pierwsza</strong>', $created->json('content'));
@@ -112,6 +124,31 @@ class ProjectNotesAndTasksTest extends TestCase
         $this->assertDatabaseMissing('project_tasks', ['id' => $taskId]);
     }
 
+    public function test_unpinned_notes_are_oldest_first_and_unpinning_restores_that_position(): void
+    {
+        [$user, $project] = $this->projectForUser();
+        $oldest = $this->noteFor($project, ['title' => 'Najstarsza']);
+        $newest = $this->noteFor($project, ['title' => 'Najnowsza']);
+        $oldest->forceFill(['created_at' => now()->subDay()])->saveQuietly();
+        $newest->forceFill(['created_at' => now()])->saveQuietly();
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-notes/{$newest->id}", ['is_pinned' => true])
+            ->assertOk();
+        $this->actingAs($user)
+            ->getJson("/api/projects/{$project->id}/notes")
+            ->assertJsonPath('0.id', $newest->id)
+            ->assertJsonPath('1.id', $oldest->id);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-notes/{$newest->id}", ['is_pinned' => false])
+            ->assertOk();
+        $this->actingAs($user)
+            ->getJson("/api/projects/{$project->id}/notes")
+            ->assertJsonPath('0.id', $oldest->id)
+            ->assertJsonPath('1.id', $newest->id);
+    }
+
     public function test_task_validation_rejects_invalid_titles_dates_and_content_structures(): void
     {
         [$user, $project] = $this->projectForUser();
@@ -129,39 +166,85 @@ class ProjectNotesAndTasksTest extends TestCase
         $this->assertDatabaseCount('project_tasks', 0);
     }
 
-    public function test_task_can_be_assigned_to_and_detached_from_note(): void
+    public function test_task_can_be_assigned_to_multiple_notes_and_detached_from_one(): void
     {
         [$user, $project] = $this->projectForUser();
-        $note = $this->noteFor($project, ['title' => 'Plan rozdziału']);
+        $firstNote = $this->noteFor($project, ['title' => 'Plan rozdziału']);
+        $secondNote = $this->noteFor($project, ['title' => 'Lista scen']);
 
         $created = $this->actingAs($user)
             ->postJson("/api/projects/{$project->id}/tasks", [
                 'title' => 'Rozwinąć scenę',
-                'project_note_id' => $note->id,
+                'project_note_ids' => [$firstNote->id, $secondNote->id],
             ])
             ->assertCreated()
-            ->assertJsonPath('project_note_id', $note->id)
-            ->assertJsonPath('note.id', $note->id)
-            ->assertJsonPath('note.title', 'Plan rozdziału');
+            ->assertJsonPath('project_note_ids', [$firstNote->id, $secondNote->id])
+            ->assertJsonPath('notes.0.id', $firstNote->id)
+            ->assertJsonPath('notes.0.title', 'Plan rozdziału')
+            ->assertJsonPath('notes.1.id', $secondNote->id)
+            ->assertJsonPath('notes.1.title', 'Lista scen');
 
         $this->actingAs($user)
-            ->patchJson('/api/project-tasks/'.$created->json('id'), ['project_note_id' => null])
+            ->patchJson('/api/project-tasks/'.$created->json('id'), [
+                'project_note_ids' => [$secondNote->id],
+            ])
             ->assertOk()
-            ->assertJsonPath('project_note_id', null)
-            ->assertJsonPath('note', null);
+            ->assertJsonPath('project_note_ids', [$secondNote->id])
+            ->assertJsonCount(1, 'notes')
+            ->assertJsonPath('notes.0.id', $secondNote->id);
+
+        $this->assertDatabaseMissing('project_note_task', [
+            'project_note_id' => $firstNote->id,
+            'project_task_id' => $created->json('id'),
+        ]);
+        $this->assertDatabaseHas('project_note_task', [
+            'project_note_id' => $secondNote->id,
+            'project_task_id' => $created->json('id'),
+        ]);
+    }
+
+    public function test_task_can_be_pinned_without_losing_its_status_order(): void
+    {
+        [$user, $project] = $this->projectForUser();
+        $first = $this->taskFor($project, ['title' => 'Pierwsze', 'sort_order' => 0]);
+        $second = $this->taskFor($project, ['title' => 'Drugie', 'sort_order' => 1]);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-tasks/{$second->id}", ['is_pinned' => true])
+            ->assertOk()
+            ->assertJsonPath('is_pinned', true)
+            ->assertJsonPath('sort_order', 1);
+        $this->actingAs($user)
+            ->getJson("/api/projects/{$project->id}/tasks")
+            ->assertJsonPath('0.id', $second->id)
+            ->assertJsonPath('1.id', $first->id);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-tasks/{$second->id}", ['is_pinned' => false])
+            ->assertOk();
+        $this->actingAs($user)
+            ->getJson("/api/projects/{$project->id}/tasks")
+            ->assertJsonPath('0.id', $first->id)
+            ->assertJsonPath('1.id', $second->id);
     }
 
     public function test_deleting_note_detaches_tasks_without_deleting_them(): void
     {
         [$user, $project] = $this->projectForUser();
         $note = $this->noteFor($project);
-        $task = $this->taskFor($project, ['project_note_id' => $note->id]);
+        $remainingNote = $this->noteFor($project, ['title' => 'Pozostająca']);
+        $task = $this->taskFor($project, ['project_note_ids' => [$note->id, $remainingNote->id]]);
 
         $this->actingAs($user)->deleteJson("/api/project-notes/{$note->id}")->assertNoContent();
 
-        $this->assertDatabaseHas('project_tasks', [
-            'id' => $task->id,
-            'project_note_id' => null,
+        $this->assertDatabaseHas('project_tasks', ['id' => $task->id]);
+        $this->assertDatabaseMissing('project_note_task', [
+            'project_note_id' => $note->id,
+            'project_task_id' => $task->id,
+        ]);
+        $this->assertDatabaseHas('project_note_task', [
+            'project_note_id' => $remainingNote->id,
+            'project_task_id' => $task->id,
         ]);
     }
 
@@ -176,22 +259,22 @@ class ProjectNotesAndTasksTest extends TestCase
         $this->actingAs($user)
             ->postJson("/api/projects/{$project->id}/tasks", [
                 'title' => 'Błędny projekt',
-                'project_note_id' => $otherOwnedNote->id,
+                'project_note_ids' => [$otherOwnedNote->id],
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('project_note_id');
+            ->assertJsonValidationErrors('project_note_ids.0');
 
         $this->actingAs($user)
             ->postJson("/api/projects/{$project->id}/tasks", [
                 'title' => 'Cudza notatka',
-                'project_note_id' => $foreignNote->id,
+                'project_note_ids' => [$foreignNote->id],
             ])
             ->assertNotFound();
 
         $this->actingAs($user)
             ->postJson("/api/projects/{$project->id}/tasks", [
                 'title' => 'Brak notatki',
-                'project_note_id' => 999999,
+                'project_note_ids' => [999999],
             ])
             ->assertNotFound();
 
@@ -207,13 +290,13 @@ class ProjectNotesAndTasksTest extends TestCase
         $activeFirst = $this->taskFor($project, [
             'title' => 'Aktywne pierwsze',
             'sort_order' => 0,
-            'project_note_id' => $note->id,
+            'project_note_ids' => [$note->id],
         ]);
         $completed = $this->taskFor($project, [
             'title' => 'Wykonane',
             'completed_at' => now(),
             'sort_order' => 0,
-            'project_note_id' => $note->id,
+            'project_note_ids' => [$note->id],
         ]);
 
         $this->actingAs($user)
@@ -234,6 +317,64 @@ class ProjectNotesAndTasksTest extends TestCase
             ->assertOk()->assertJsonCount(2)
             ->assertJsonPath('0.id', $activeFirst->id)
             ->assertJsonPath('1.id', $completed->id);
+    }
+
+    public function test_project_has_four_default_statuses_and_status_changes_control_completion(): void
+    {
+        [$user, $project] = $this->projectForUser();
+        $statuses = $this->actingAs($user)
+            ->getJson("/api/projects/{$project->id}/task-statuses")
+            ->assertOk()
+            ->assertJsonCount(4)
+            ->assertJsonPath('0.name', 'Nierozpoczęte')
+            ->assertJsonPath('0.category', ProjectTaskStatus::CATEGORY_TO_DO)
+            ->assertJsonPath('1.name', 'Następne')
+            ->assertJsonPath('2.name', 'W trakcie')
+            ->assertJsonPath('2.category', ProjectTaskStatus::CATEGORY_IN_PROGRESS)
+            ->assertJsonPath('3.name', 'Wykonane')
+            ->assertJsonPath('3.category', ProjectTaskStatus::CATEGORY_COMPLETED)
+            ->json();
+        $task = $this->taskFor($project);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-tasks/{$task->id}", [
+                'project_task_status_id' => $statuses[2]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('status.system_key', ProjectTaskStatus::KEY_IN_PROGRESS)
+            ->assertJsonPath('completed_at', null);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-tasks/{$task->id}", [
+                'project_task_status_id' => $statuses[3]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('is_completed', true)
+            ->assertJsonPath('status.category', ProjectTaskStatus::CATEGORY_COMPLETED);
+        $this->assertNotNull($task->fresh()->completed_at);
+
+        $this->actingAs($user)
+            ->patchJson("/api/project-tasks/{$task->id}", [
+                'project_task_status_id' => $statuses[1]['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('is_completed', false)
+            ->assertJsonPath('completed_at', null);
+    }
+
+    public function test_task_rejects_status_from_another_project(): void
+    {
+        [$user, $project] = $this->projectForUser();
+        [, $otherProject] = $this->projectForUser($user);
+        $foreignStatus = app(ProjectTaskStatusCatalog::class)->default($otherProject);
+
+        $this->actingAs($user)
+            ->postJson("/api/projects/{$project->id}/tasks", [
+                'title' => 'Zły status',
+                'project_task_status_id' => $foreignStatus->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('project_task_status_id');
     }
 
     public function test_completion_and_reopening_move_task_to_end_of_target_group(): void
@@ -265,7 +406,7 @@ class ProjectNotesAndTasksTest extends TestCase
 
         $this->actingAs($user)
             ->patchJson("/api/projects/{$project->id}/tasks/order", [
-                'status' => 'active',
+                'project_task_status_id' => $first->project_task_status_id,
                 'task_ids' => [$third->id, $first->id, $second->id],
             ])
             ->assertOk()
@@ -275,7 +416,7 @@ class ProjectNotesAndTasksTest extends TestCase
 
         $this->actingAs($user)
             ->patchJson("/api/projects/{$project->id}/tasks/order", [
-                'status' => 'active',
+                'project_task_status_id' => $first->project_task_status_id,
                 'task_ids' => [$first->id],
             ])
             ->assertUnprocessable()
@@ -289,7 +430,7 @@ class ProjectNotesAndTasksTest extends TestCase
         try {
             $this->actingAs($user)
                 ->patchJson("/api/projects/{$project->id}/tasks/order", [
-                    'status' => 'active',
+                    'project_task_status_id' => $first->project_task_status_id,
                     'task_ids' => [$second->id, $third->id, $first->id],
                 ])
                 ->assertServerError();
@@ -322,7 +463,7 @@ class ProjectNotesAndTasksTest extends TestCase
     {
         [$user, $project] = $this->projectForUser();
         $note = $this->noteFor($project);
-        $task = $this->taskFor($project, ['project_note_id' => $note->id]);
+        $task = $this->taskFor($project, ['project_note_ids' => [$note->id]]);
         [, $otherProject] = $this->projectForUser();
         $otherTask = $this->taskFor($otherProject, ['title' => 'Zachowane']);
 
@@ -341,6 +482,7 @@ class ProjectNotesAndTasksTest extends TestCase
             'user_id' => $user->id,
             'name' => 'Projekt testowy '.uniqid(),
         ]);
+        app(ProjectTaskStatusCatalog::class)->ensureDefaults($project);
 
         return [$user, $project];
     }
@@ -356,10 +498,21 @@ class ProjectNotesAndTasksTest extends TestCase
 
     private function taskFor(Project $project, array $overrides = []): ProjectTask
     {
-        return $project->tasks()->create([
+        $noteIds = $overrides['project_note_ids'] ?? [];
+        unset($overrides['project_note_ids']);
+        $statusKey = array_key_exists('completed_at', $overrides) && $overrides['completed_at'] !== null
+            ? ProjectTaskStatus::KEY_COMPLETED
+            : ProjectTaskStatus::KEY_NOT_STARTED;
+        $status = app(ProjectTaskStatusCatalog::class)->default($project, $statusKey);
+
+        $task = $project->tasks()->create([
             'title' => 'Zadanie projektu',
+            'project_task_status_id' => $status->id,
             'sort_order' => 0,
             ...$overrides,
         ]);
+        $task->notes()->sync($noteIds);
+
+        return $task;
     }
 }

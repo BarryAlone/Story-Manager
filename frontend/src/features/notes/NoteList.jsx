@@ -1,69 +1,212 @@
+import { useEffect, useRef, useState } from 'react';
+
 import NoteActionsMenu from './NoteActionsMenu';
+import InlineEditableTitle from './InlineEditableTitle';
+import NoteListColumnMenu from './NoteListColumnMenu';
+import NoteTaskTableCell from './NoteTaskTableCell';
+import ProjectPinButton from './ProjectPinButton';
+import SelectionToolbar, { SelectionHeaderCheckbox } from './SelectionToolbar';
+
+function formatUpdatedAt(value) {
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(value));
+}
 
 export default function NoteList({
-  activeNoteId,
+  activeColumnIds,
+  allTasks,
   disabled,
+  isTaskLoading,
   notes,
+  onAttachTask,
+  onDetachTask,
   onDelete,
+  onDeleteSelected,
   onOpen,
+  onOpenTask,
+  onOpenTaskSelector,
+  onQuickCreate,
+  onToggleColumn,
   onTogglePin,
-  searchQuery,
-  onSearchChange,
+  onToggleSelection = () => {},
+  onToggleSelectionAll = () => {},
+  onUpdateTitle,
+  pendingTaskIds,
+  selectedIds = new Set(),
+  showTaskColumn,
+  taskOperationError,
+  tasksByNoteId,
 }) {
-  return (
-    <aside className="project-notes-list" aria-label="Lista notatek">
-      <label className="project-notes-search">
-        <span className="sr-only">Szukaj notatek po tytule</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m16 16 5 5" />
-        </svg>
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Szukaj notatki"
-        />
-      </label>
+  const [isCreating, setIsCreating] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [title, setTitle] = useState('Nowa notatka');
+  const titleRef = useRef(null);
 
-      {notes.length === 0 ? (
-        <div className="project-notes-list__empty">
-          {searchQuery ? 'Brak notatek pasujących do wyszukiwania.' : 'Nie ma jeszcze notatek.'}
+  useEffect(() => {
+    if (!isCreating) return;
+    titleRef.current?.focus({ preventScroll: true });
+    titleRef.current?.select();
+  }, [isCreating]);
+
+  const startCreating = () => {
+    setTitle('Nowa notatka');
+    setIsCreating(true);
+  };
+
+  const cancelCreating = () => {
+    if (isSubmitting) return;
+    setIsCreating(false);
+  };
+
+  const saveDraft = async () => {
+    const normalizedTitle = title.trim();
+    if (!normalizedTitle || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await onQuickCreate(normalizedTitle);
+      setIsCreating(false);
+    } catch {
+      titleRef.current?.focus({ preventScroll: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="project-table-selection-shell project-table-selection-shell--notes">
+      <SelectionToolbar
+        anchorId="notes-selection-checkbox"
+        count={selectedIds.size}
+        disabled={disabled}
+        onDelete={onDeleteSelected}
+      />
+      <div
+        className={`project-notes-table${showTaskColumn ? ' has-task-column' : ''}`}
+        aria-label="Lista notatek"
+      >
+        <div className="project-notes-table__header">
+          <SelectionHeaderCheckbox
+            id="notes-selection-checkbox"
+            selectedCount={selectedIds.size}
+            totalCount={notes.length}
+            onToggle={onToggleSelectionAll}
+          />
+          <span className="project-notes-table__name">Nazwa</span>
+          {showTaskColumn && <span className="project-notes-table__tasks">Zadania</span>}
+          <span className="project-notes-table__date">Zmieniono</span>
+          <span className="project-notes-table__actions">
+            <span className="sr-only">Kolumny i akcje</span>
+            <NoteListColumnMenu activeColumnIds={activeColumnIds} onToggleColumn={onToggleColumn} />
+          </span>
         </div>
-      ) : (
-        <div className="project-notes-list__items">
+
+        <div>
           {notes.map((note) => (
-            <div
-              key={note.id}
-              className={`project-notes-list-item${activeNoteId === note.id ? ' is-active' : ''}`}
-            >
-              <button
-                type="button"
-                className="project-notes-list-item__main"
-                onClick={() => onOpen(note.id)}
-                aria-current={activeNoteId === note.id ? 'true' : undefined}
-              >
-                <span
-                  className={`project-notes-list-item__pin${note.is_pinned ? ' is-visible' : ''}`}
-                  aria-label={note.is_pinned ? 'Przypięta' : undefined}
-                  aria-hidden={note.is_pinned ? undefined : 'true'}
-                >
-                  <svg aria-hidden="true" viewBox="0 0 24 24">
-                    <path d="m9 4 6 6M8 9l7 7M14.5 3.5l6 6-3 1-4.5 4.5-2 5-1.5-1.5L8 17l5-2 4.5-4.5zM8 17l-4 4" />
-                  </svg>
+            <div key={note.id} className={`project-notes-table__row${selectedIds.has(note.id) ? ' is-selected' : ''}`}>
+              <label className="project-row-selection" title={`Zaznacz notatkę „${note.title}”`}>
+                <span className="sr-only">Zaznacz notatkę „{note.title}”</span>
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(note.id)}
+                  onChange={() => onToggleSelection(note.id)}
+                />
+              </label>
+              <span className="project-notes-table__name">
+                <ProjectPinButton
+                  label={`notatkę „${note.title}”`}
+                  isPinned={note.is_pinned}
+                  disabled={disabled}
+                  onToggle={() => onTogglePin(note)}
+                />
+                <InlineEditableTitle
+                  label={`Tytuł notatki „${note.title}”`}
+                  value={note.title}
+                  maxLength={160}
+                  disabled={disabled}
+                  onSave={(title) => onUpdateTitle(note, title)}
+                  onOpen={() => onOpen(note.id)}
+                />
+              </span>
+              {showTaskColumn && (
+                <span className="project-notes-table__tasks">
+                  <NoteTaskTableCell
+                    note={note}
+                    tasks={tasksByNoteId.get(note.id) || []}
+                    availableTasks={allTasks.filter((task) => !task.project_note_ids.some(
+                      (noteId) => Number(noteId) === Number(note.id),
+                    ))}
+                    disabled={disabled || isTaskLoading}
+                    operationError={taskOperationError}
+                    pendingIds={pendingTaskIds}
+                    onOpenSelector={onOpenTaskSelector}
+                    onAttach={onAttachTask}
+                    onDetach={onDetachTask}
+                    onOpenTask={onOpenTask}
+                  />
                 </span>
-                <span className="project-notes-list-item__title" title={note.title}>{note.title}</span>
-              </button>
-              <NoteActionsMenu
-                note={note}
-                disabled={disabled}
-                onTogglePin={() => onTogglePin(note)}
-                onDelete={() => onDelete(note)}
-              />
+              )}
+              <time className="project-notes-table__date" dateTime={note.updated_at}>
+                {formatUpdatedAt(note.updated_at)}
+              </time>
+              <span className="project-notes-table__actions">
+                <NoteActionsMenu
+                  note={note}
+                  disabled={disabled}
+                  onTogglePin={() => onTogglePin(note)}
+                  onDelete={() => onDelete(note)}
+                  showPinAction={false}
+                />
+              </span>
             </div>
           ))}
+          {isCreating && (
+            <form
+              className="project-notes-table__row project-notes-table__draft"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveDraft();
+              }}
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                saveDraft();
+              }}
+            >
+              <span className="project-notes-table__name">
+                <span className="project-pin-button-placeholder" aria-hidden="true" />
+                <label className="sr-only" htmlFor="new-note-list-title">Tytuł nowej notatki</label>
+                <input
+                  ref={titleRef}
+                  id="new-note-list-title"
+                  type="text"
+                  value={title}
+                  maxLength={160}
+                  disabled={disabled || isSubmitting}
+                  onChange={(event) => setTitle(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return;
+                    event.preventDefault();
+                    cancelCreating();
+                  }}
+                />
+              </span>
+              {showTaskColumn && <span className="project-notes-table__tasks" />}
+              <span className="project-notes-table__date">Po zapisie</span>
+              <span className="project-notes-table__actions" />
+            </form>
+          )}
         </div>
-      )}
-    </aside>
+      </div>
+      <button
+        type="button"
+        className="project-table-create-trigger project-table-create-trigger--notes"
+        disabled={disabled || isCreating}
+        onClick={startCreating}
+      >
+        + Nowa notatka
+      </button>
+    </div>
   );
 }

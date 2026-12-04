@@ -49,6 +49,13 @@ class ProjectTaskMigrationTest extends TestCase
             });
 
             DB::table('projects')->insert(['id' => 1]);
+            DB::table('project_notes')->insert([
+                'id' => 20,
+                'project_id' => 1,
+                'title' => 'Zachowana notatka',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
             DB::table('project_checklist_items')->insert([
                 'id' => 10,
                 'project_id' => 1,
@@ -61,22 +68,53 @@ class ProjectTaskMigrationTest extends TestCase
                 'migrations/2026_11_24_000000_promote_project_checklist_items_to_tasks.php'
             );
             $migration->up();
+            DB::table('project_tasks')->where('id', 10)->update(['project_note_id' => 20]);
+
+            $statusMigration = require database_path(
+                'migrations/2026_12_01_000000_create_project_task_statuses_table.php'
+            );
+            $statusMigration->up();
+            $pivotMigration = require database_path(
+                'migrations/2026_12_02_000000_create_project_note_task_table.php'
+            );
+            $pivotMigration->up();
 
             $this->assertFalse(Schema::hasTable('project_checklist_items'));
             $this->assertTrue(Schema::hasColumns('project_tasks', [
-                'id', 'project_id', 'project_note_id', 'title', 'content',
-                'completed_at', 'due_date', 'sort_order', 'created_at', 'updated_at',
+                'id', 'project_id', 'title', 'content',
+                'project_task_status_id', 'is_pinned', 'completed_at', 'due_date', 'sort_order', 'created_at', 'updated_at',
             ]));
+            $this->assertFalse(Schema::hasColumn('project_tasks', 'project_note_id'));
+            $this->assertTrue(Schema::hasColumns('project_note_task', [
+                'project_note_id', 'project_task_id', 'created_at', 'updated_at',
+            ]));
+            $this->assertDatabaseCount('project_task_statuses', 4, 'project_task_migration_test');
+            $notStartedStatusId = DB::connection('project_task_migration_test')
+                ->table('project_task_statuses')
+                ->where('project_id', 1)
+                ->where('system_key', 'not_started')
+                ->value('id');
             $this->assertDatabaseHas('project_tasks', [
                 'id' => 10,
                 'project_id' => 1,
-                'project_note_id' => null,
+                'project_task_status_id' => $notStartedStatusId,
                 'title' => 'Zachowane zadanie',
                 'content' => null,
                 'due_date' => '2026-12-31',
                 'sort_order' => 3,
             ], 'project_task_migration_test');
+            $this->assertDatabaseHas('project_note_task', [
+                'project_note_id' => 20,
+                'project_task_id' => 10,
+            ], 'project_task_migration_test');
 
+            $pivotMigration->down();
+            $this->assertFalse(Schema::hasTable('project_note_task'));
+            $this->assertDatabaseHas('project_tasks', [
+                'id' => 10,
+                'project_note_id' => 20,
+            ], 'project_task_migration_test');
+            $statusMigration->down();
             $migration->down();
 
             $this->assertFalse(Schema::hasTable('project_tasks'));

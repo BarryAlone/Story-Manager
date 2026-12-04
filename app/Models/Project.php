@@ -75,6 +75,11 @@ class Project extends Model
         return $this->hasMany(ProjectTask::class);
     }
 
+    public function taskStatuses(): HasMany
+    {
+        return $this->hasMany(ProjectTaskStatus::class);
+    }
+
     public function worldElementCategories(): HasMany
     {
         return $this->hasMany(WorldElementCategory::class);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function NoteActionsMenu({ disabled, note, onDelete, onTogglePin }) {
+export default function NoteActionsMenu({ disabled, note, onDelete, onTogglePin, showPinAction = true }) {
   const [isOpen, setIsOpen] = useState(false);
   const buttonRef = useRef(null);
   const popoverRef = useRef(null);
@@ -44,6 +44,7 @@ export default function NoteActionsMenu({ disabled, note, onDelete, onTogglePin 
     const closeOutside = (event) => {
       if (buttonRef.current?.contains(event.target) || popoverRef.current?.contains(event.target)) return;
       setIsOpen(false);
+      buttonRef.current?.focus({ preventScroll: true });
     };
     const closeWithEscape = (event) => {
       if (event.key !== 'Escape') return;
@@ -64,6 +65,7 @@ export default function NoteActionsMenu({ disabled, note, onDelete, onTogglePin 
   const runAction = (action) => {
     setIsOpen(false);
     action();
+    window.requestAnimationFrame(() => buttonRef.current?.focus({ preventScroll: true }));
   };
 
   return (
@@ -91,9 +93,11 @@ export default function NoteActionsMenu({ disabled, note, onDelete, onTogglePin 
           role="menu"
           onClick={(event) => event.stopPropagation()}
         >
-          <button type="button" role="menuitem" onClick={() => runAction(onTogglePin)}>
-            {note.is_pinned ? 'Odepnij' : 'Przypnij'}
-          </button>
+          {showPinAction && (
+            <button type="button" role="menuitem" onClick={() => runAction(onTogglePin)}>
+              {note.is_pinned ? 'Odepnij' : 'Przypnij'}
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

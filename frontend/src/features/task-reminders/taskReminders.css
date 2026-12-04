@@ -1,0 +1,253 @@
+.project-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-reminder-bell {
+  position: relative;
+}
+
+.task-reminder-bell__button {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #374151;
+  cursor: pointer;
+  place-items: center;
+}
+
+.task-reminder-bell__button:hover {
+  background: #f3f4f6;
+}
+
+.task-reminder-bell__button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.task-reminder-bell__button svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.task-reminder-bell__count {
+  position: absolute;
+  top: 1px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+.task-reminder-bell__count.is-overdue {
+  background: #dc2626;
+}
+
+.task-reminder-popover {
+  position: absolute;
+  z-index: 1200;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(480px, calc(100vh - 90px));
+  overflow-y: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgb(15 23 42 / 18%);
+}
+
+.task-reminder-popover > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 13px 15px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.task-reminder-popover__banner-option {
+  position: relative;
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 15px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #475569;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.task-reminder-popover__banner-option:hover {
+  background: #f8fafc;
+}
+
+.task-reminder-popover__banner-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.task-reminder-popover__banner-toggle {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: #64748b;
+  place-items: center;
+}
+
+.task-reminder-popover__banner-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.task-reminder-popover__banner-option input:checked + .task-reminder-popover__banner-toggle {
+  border-color: #60a5fa;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.task-reminder-popover__banner-option input:focus-visible + .task-reminder-popover__banner-toggle {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.task-reminder-popover ul {
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+}
+
+.task-reminder-popover li + li {
+  border-top: 1px solid #f1f5f9;
+}
+
+.task-reminder-popover li > button {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #374151;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-reminder-popover li > button:hover,
+.task-reminder-popover li > button:focus-visible {
+  background: #f8fafc;
+}
+
+.task-reminder-popover li strong,
+.task-reminder-popover li small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-reminder-popover li strong {
+  color: #111827;
+  font-size: 13px;
+}
+
+.task-reminder-popover li span,
+.task-reminder-popover li small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.task-reminder-popover li span.is-overdue {
+  color: #b91c1c;
+}
+
+.task-reminder-popover__empty,
+.task-reminder-popover__error {
+  margin: 0;
+  padding: 22px 15px;
+  color: #64748b;
+  font-size: 13px;
+  text-align: center;
+}
+
+.task-reminder-popover__error {
+  color: #b91c1c;
+}
+
+.task-reminder-banner {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  gap: 7px;
+  padding: 6px 20px;
+  border-bottom: 1px solid #dbeafe;
+  background: #eff6ff;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.task-reminder-banner button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.task-reminder-banner button:hover {
+  text-decoration: underline;
+}
+
+.task-reminder-banner button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .task-reminder-banner {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-inline: 12px;
+  }
+}
