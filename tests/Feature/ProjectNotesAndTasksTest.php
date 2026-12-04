@@ -31,7 +31,7 @@ class ProjectNotesAndTasksTest extends TestCase
 
         $this->assertTrue(Schema::hasColumns('project_tasks', [
             'id', 'project_id', 'project_task_status_id', 'title', 'content', 'is_pinned', 'completed_at',
-            'due_date', 'sort_order', 'created_at', 'updated_at',
+            'due_date', 'reminder_enabled', 'sort_order', 'created_at', 'updated_at',
         ]));
         $this->assertFalse(Schema::hasColumn('project_tasks', 'project_note_id'));
         $this->assertTrue(Schema::hasColumns('project_note_task', [

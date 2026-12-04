@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { TaskReminderIcon } from './ProjectTaskReminderButton';
+import { taskReminderLabel } from './taskReminderPresentation';
+
 export default function ProjectTaskActionsMenu({
   disabled,
   onDelete,
   onMoveDown,
   onMoveUp,
+  onToggleReminder,
   task,
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -96,6 +100,19 @@ export default function ProjectTaskActionsMenu({
           {onMoveDown && (
             <button type="button" role="menuitem" onClick={() => runAction(onMoveDown)}>
               Przesuń w dół
+            </button>
+          )}
+          {onToggleReminder && (
+            <button
+              type="button"
+              role="menuitem"
+              className={`project-task-menu-reminder${task.reminder_enabled ? ' is-active' : ''}`}
+              disabled={disabled || !task.due_date}
+              title={taskReminderLabel(task.due_date, task.reminder_enabled)}
+              onClick={() => runAction(onToggleReminder)}
+            >
+              <TaskReminderIcon />
+              {taskReminderLabel(task.due_date, task.reminder_enabled)}
             </button>
           )}
           <button

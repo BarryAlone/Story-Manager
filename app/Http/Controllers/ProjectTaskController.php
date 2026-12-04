@@ -55,6 +55,7 @@ class ProjectTaskController extends Controller
             $request->validate($this->rules(partial: false)),
             $project,
         );
+        $validated = $this->normalizeReminder($validated);
         $noteIds = $validated['project_note_ids'] ?? [];
         unset($validated['project_note_ids']);
         $status = array_key_exists('project_task_status_id', $validated)
@@ -97,6 +98,7 @@ class ProjectTaskController extends Controller
             $request->validate($this->rules(partial: true)),
             $projectTask->project,
         );
+        $validated = $this->normalizeReminder($validated, $projectTask);
         $noteIds = array_key_exists('project_note_ids', $validated)
             ? $validated['project_note_ids']
             : null;
@@ -206,6 +208,7 @@ class ProjectTaskController extends Controller
             'content' => ['sometimes', 'nullable', 'string', 'max:'.ChapterContentSanitizer::MAX_CONTENT_LENGTH],
             'is_pinned' => ['sometimes', 'boolean'],
             'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'reminder_enabled' => ['sometimes', 'boolean'],
             'project_note_ids' => ['sometimes', 'array'],
             'project_note_ids.*' => ['required', 'integer', 'distinct'],
             'project_task_status_id' => ['sometimes', 'integer'],
@@ -236,6 +239,37 @@ class ProjectTaskController extends Controller
                 array_map('intval', $validated['project_note_ids']),
                 array_keys($validated['project_note_ids']),
             );
+        }
+
+        return $validated;
+    }
+
+    /** @param array<string, mixed> $validated
+     * @return array<string, mixed>
+     */
+    private function normalizeReminder(array $validated, ?ProjectTask $task = null): array
+    {
+        $dueDateWasSubmitted = array_key_exists('due_date', $validated);
+        $reminderWasSubmitted = array_key_exists('reminder_enabled', $validated);
+        $dueDate = $dueDateWasSubmitted
+            ? $validated['due_date']
+            : $task?->due_date;
+        $reminderEnabled = $reminderWasSubmitted
+            ? $validated['reminder_enabled']
+            : ($task?->reminder_enabled ?? false);
+
+        if ($dueDate === null) {
+            if ($reminderEnabled && ($task === null || ! $dueDateWasSubmitted)) {
+                throw ValidationException::withMessages([
+                    'reminder_enabled' => ['Najpierw ustaw termin zadania.'],
+                ]);
+            }
+
+            if ($dueDateWasSubmitted || $task === null) {
+                $validated['reminder_enabled'] = false;
+            }
+
+            return $validated;
         }
 
         return $validated;
@@ -399,6 +433,7 @@ class ProjectTaskController extends Controller
             'is_completed' => $task->status?->category === ProjectTaskStatus::CATEGORY_COMPLETED,
             'completed_at' => $task->completed_at,
             'due_date' => $task->due_date?->format('Y-m-d'),
+            'reminder_enabled' => $task->reminder_enabled,
             'sort_order' => $task->sort_order,
             'created_at' => $task->created_at,
             'updated_at' => $task->updated_at,

@@ -17,6 +17,7 @@
 
 ## Zakończone
 
+- [x] Dodano lokalne przypomnienia o terminach zadań z przełącznikiem, chronionym endpointem, globalnym dzwonkiem i komunikatem najpilniejszego terminu.
 - [x] Dodano rozszerzalne kolumny listy notatek oraz kolumnę do podłączania wielu zadań; jedno zadanie może być współdzielone przez wiele notatek.
 - [x] Dodano chronologiczne listy notatek i zadań, przypinanie z powrotem na pierwotne miejsce oraz zbiorcze przypinanie i usuwanie zaznaczonych wierszy.
 - [x] Dodano projektowy katalog czterech statusów zadań w trzech kategoriach oraz board grupowany według etapów.

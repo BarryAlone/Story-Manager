@@ -149,26 +149,26 @@ export default function TaskNoteSelector({
           )}
         </button>
       ) : (
-        <div className="task-note-property">
+        <button
+          ref={buttonRef}
+          type="button"
+          className="task-note-property"
+          disabled={disabled}
+          aria-label={`Zarządzaj notatkami zadania${taskTitle ? ` „${taskTitle}”` : ''}`}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((current) => !current)}
+        >
           <span className="task-note-property__links">
-            {selectedNotes.map((note) => (
-              <button key={note.id} type="button" className="task-note-property__link" onClick={() => onOpenNote(note.id)}>
+            {selectedNotes.length === 0 ? (
+              <span className="task-note-property__empty">Wybierz notatki</span>
+            ) : selectedNotes.map((note) => (
+              <span key={note.id} className="task-note-property__link" title={note.title}>
                 {note.title}
-              </button>
+              </span>
             ))}
           </span>
-          <button
-            ref={buttonRef}
-            type="button"
-            className="task-note-property__change"
-            disabled={disabled}
-            aria-haspopup="dialog"
-            aria-expanded={isOpen}
-            onClick={() => setIsOpen((current) => !current)}
-          >
-            {selectedNotes.length > 0 ? 'Zmień powiązania' : 'Wybierz notatki'}
-          </button>
-        </div>
+        </button>
       )}
 
       {isOpen && createPortal(

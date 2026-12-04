@@ -114,9 +114,14 @@ export default function NoteEditor({
           onChange={(event) => setTitle(event.target.value)}
         />
         <div className="project-note-editor__actions">
-          <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
-            {statusLabel}
-          </span>
+          <button
+            type="button"
+            className="project-note-editor__save"
+            disabled={disabled || saveState === 'saving' || saveState === 'saved'}
+            onClick={() => flush()}
+          >
+            {saveState === 'saving' ? 'Zapisywanie…' : 'Zapisz'}
+          </button>
           <ProjectPinButton
             label={`notatkę „${draft.title}”`}
             isPinned={note.is_pinned}
@@ -152,11 +157,15 @@ export default function NoteEditor({
       )}
 
       <div className="project-note-editor__body">
+        <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
+          {statusLabel}
+        </span>
         <Editor
           key={note.id}
           apiKey={import.meta.env.VITE_TINYMCE_API_KEY}
           value={draft.content}
           onEditorChange={setContent}
+          onBlur={() => flush()}
           init={{
             ...richTextEditorConfig({ contentStyle: NOTE_EDITOR_CONTENT_STYLE }),
             plugins: NOTE_EDITOR_PLUGINS,

@@ -7,6 +7,7 @@ function taskDraft(task) {
     title: task?.title || '',
     content: task?.content || '',
     due_date: task?.due_date || '',
+    reminder_enabled: task?.reminder_enabled === true,
     project_note_ids: task?.project_note_ids ? [...task.project_note_ids] : [],
   };
 }
@@ -130,10 +131,21 @@ export default function useTaskAutosave(task, onUpdate) {
 
   const setField = useCallback((field, value) => {
     const nextDraft = { ...draftRef.current, [field]: value };
+    if (field === 'due_date' && value === '') nextDraft.reminder_enabled = false;
     draftRef.current = nextDraft;
     setDraft(nextDraft);
     scheduleSave();
   }, [scheduleSave]);
+
+  const setFieldAndSave = useCallback((field, value) => {
+    clearTimeout(timerRef.current);
+    const nextDraft = { ...draftRef.current, [field]: value };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+    setSaveState('dirty');
+    setSaveError('');
+    return saveNow();
+  }, [saveNow]);
 
   return {
     draft,
@@ -143,5 +155,6 @@ export default function useTaskAutosave(task, onUpdate) {
     saveError,
     saveState,
     setField,
+    setFieldAndSave,
   };
 }

@@ -1,14 +1,7 @@
 import NoteActionsMenu from './NoteActionsMenu';
 import NoteTaskSummary from './NoteTaskSummary';
+import ProjectPinButton from './ProjectPinButton';
 import QuickCreate from './QuickCreate';
-
-function formatUpdatedAt(value) {
-  return new Intl.DateTimeFormat('pl-PL', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(value));
-}
 
 export default function NoteGallery({ disabled, notes, onDelete, onOpen, onQuickCreate, onTogglePin, tasksByNoteId }) {
   return (
@@ -18,19 +11,23 @@ export default function NoteGallery({ disabled, notes, onDelete, onOpen, onQuick
           <button type="button" className="project-note-card__main" onClick={() => onOpen(note.id)}>
             <span className="project-note-card__heading">
               <span className="project-note-card__title" title={note.title}>{note.title}</span>
-              {note.is_pinned && <span className="project-note-card__pin" title="Przypięta">●</span>}
             </span>
-            <NoteTaskSummary limit={3} tasks={tasksByNoteId.get(note.id) || []} />
-            <time className="project-note-card__date" dateTime={note.updated_at}>
-              Zmieniono {formatUpdatedAt(note.updated_at)}
-            </time>
+            <NoteTaskSummary tasks={tasksByNoteId.get(note.id) || []} />
           </button>
-          <NoteActionsMenu
-            note={note}
-            disabled={disabled}
-            onTogglePin={() => onTogglePin(note)}
-            onDelete={() => onDelete(note)}
-          />
+          <div className="project-note-card__actions">
+            <ProjectPinButton
+              label={`notatkę „${note.title}”`}
+              isPinned={note.is_pinned}
+              disabled={disabled}
+              onToggle={() => onTogglePin(note)}
+            />
+            <NoteActionsMenu
+              note={note}
+              disabled={disabled}
+              showPinAction={false}
+              onDelete={() => onDelete(note)}
+            />
+          </div>
         </article>
       ))}
       <QuickCreate

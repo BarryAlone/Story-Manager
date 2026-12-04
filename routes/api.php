@@ -14,6 +14,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectInspirationController;
 use App\Http\Controllers\ProjectNoteController;
 use App\Http\Controllers\ProjectTaskController;
+use App\Http\Controllers\ProjectTaskReminderController;
 use App\Http\Controllers\ProjectTaskStatusController;
 use App\Http\Controllers\WorldElementCategoryController;
 use App\Http\Controllers\WorldElementController;
@@ -66,6 +67,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Project tasks
     Route::get('/projects/{project}/task-statuses', [ProjectTaskStatusController::class, 'index']);
+    Route::get('/projects/{project}/task-reminders', [ProjectTaskReminderController::class, 'index']);
     Route::get('/projects/{project}/tasks', [ProjectTaskController::class, 'index']);
     Route::post('/projects/{project}/tasks', [ProjectTaskController::class, 'store']);
     Route::patch('/projects/{project}/tasks/order', [ProjectTaskController::class, 'reorder']);

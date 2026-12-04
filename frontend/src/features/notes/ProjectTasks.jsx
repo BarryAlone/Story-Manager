@@ -5,6 +5,7 @@ import ProjectTaskBoard from './ProjectTaskBoard';
 import CollectionFilterMenu from './CollectionFilterMenu';
 import InlineEditableTitle from './InlineEditableTitle';
 import ProjectPinButton from './ProjectPinButton';
+import ProjectTaskReminderButton from './ProjectTaskReminderButton';
 import TaskNoteSelector from './TaskNoteSelector';
 import SelectionToolbar, { SelectionHeaderCheckbox } from './SelectionToolbar';
 import { taskStatusClass } from './taskStatusPresentation';
@@ -46,6 +47,7 @@ function ProjectTaskItem({
   onStatusChange,
   onNotesChange,
   onTogglePin,
+  onToggleReminder,
   onToggleSelection,
   onUpdateTitle,
   selected,
@@ -108,6 +110,13 @@ function ProjectTaskItem({
         </span>
       )}
       <span className="project-tasks-item__due-date">
+        <ProjectTaskReminderButton
+          dueDate={item.due_date}
+          isEnabled={item.reminder_enabled}
+          disabled={isPending}
+          variant="compact"
+          onToggle={() => onToggleReminder(item)}
+        />
         <label>
           <span className="sr-only">Termin zadania „{item.title}”</span>
           <input
@@ -130,6 +139,7 @@ function ProjectTaskItem({
         <ProjectTaskActionsMenu
           task={item}
           disabled={isPending}
+          onToggleReminder={() => onToggleReminder(item)}
           onMoveUp={canMoveUp ? () => onMove(item, -1).catch(() => {}) : null}
           onMoveDown={canMoveDown ? () => onMove(item, 1).catch(() => {}) : null}
           onDelete={() => onDelete(item)}
@@ -279,6 +289,15 @@ export default function ProjectTasks({
   const togglePin = async (item) => {
     try {
       await updateItem(item.id, { is_pinned: !item.is_pinned });
+    } catch {
+      // Komunikat jest prezentowany przez hook.
+    }
+  };
+
+  const toggleReminder = async (item) => {
+    if (!item.due_date) return;
+    try {
+      await updateItem(item.id, { reminder_enabled: !item.reminder_enabled });
     } catch {
       // Komunikat jest prezentowany przez hook.
     }
@@ -438,6 +457,7 @@ export default function ProjectTasks({
           onOpenTask={onOpenTask}
           onQuickCreate={quickCreateTask}
           onTogglePin={togglePin}
+          onToggleReminder={toggleReminder}
         />
       ) : (
         <>
@@ -484,6 +504,7 @@ export default function ProjectTasks({
                       onNotesChange={changeNotes}
                       onStatusChange={changeStatus}
                       onTogglePin={togglePin}
+                      onToggleReminder={toggleReminder}
                       onToggleSelection={toggleSelection}
                       onUpdateTitle={updateTitle}
                       selected={visibleSelectedIds.has(item.id)}

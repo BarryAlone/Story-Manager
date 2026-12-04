@@ -2,6 +2,12 @@
 
 Kolejne wpisy należy dodawać na początku pliku według układu: data, zakres, wynik i testy.
 
+## 2026-12-03 — Przypomnienia o terminach zadań
+
+- Zakres: flaga przypomnienia zależna od terminu, chroniony endpoint aktywnych przypomnień projektu, przełącznik w dokumencie zadania oraz globalny dzwonek i komunikat najpilniejszego terminu.
+- Wynik: niewykonane zadania pojawiają się od siedmiu dni przed terminem lub po jego przekroczeniu; licznik i lista są aktualizowane po istotnych mutacjach oraz po powrocie do karty, bez pollingu i mieszania danych projektów. Przypomnienie można przełączyć w szczegółach, bezpośrednio na karcie boardu, klikalnym dzwonkiem przed kalendarzem na liście oraz z menu wiersza.
+- Testy: testy przypomnień, notatek i zadań, pełny PHPUnit, Pint, ścisła walidacja Composera, lint i build React SPA, kontrola tras oraz `git diff --check`.
+
 ## 2026-12-02 — Rozszerzalne kolumny listy notatek
 
 - Zakres: menu dodawania kolumn w nagłówku tabeli, projektowa preferencja widoczności oraz pierwsza kolumna relacyjna „Zadania”.

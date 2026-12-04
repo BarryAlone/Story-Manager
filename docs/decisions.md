@@ -28,6 +28,7 @@
 - Aktualizacja `project_note_ids` zastępuje pełny zestaw powiązań zadania. Usunięcie notatki usuwa wyłącznie jej wpisy w tabeli pośredniej; nie usuwa zadań ani ich pozostałych powiązań. Przypisanie nie wpływa na stan ani kolejność zadania.
 - Statusy zadań są projektowymi definicjami w `project_task_statuses`. MVP udostępnia cztery stałe etapy: „Nierozpoczęte” i „Następne” w kategorii `to_do`, „W trakcie” w `in_progress` oraz „Wykonane” w `completed`. Osobne rekordy i `sort_order` przygotowują model do późniejszego rozszerzenia katalogu, ale MVP nie udostępnia zarządzania definicjami.
 - Zadanie wskazuje status przez `project_task_status_id`. Wejście do kategorii `completed` ustawia `completed_at`, a przejście do pozostałych kategorii je czyści. Techniczny `sort_order` obowiązuje osobno w obrębie każdego statusu; atomowy zapis kolejności wymaga kompletnej listy identyfikatorów tego statusu.
+- Przypomnienia zadań są funkcją wewnątrz aplikacji, bez e-maila, Service Workera i powiadomień systemowych. Flaga `reminder_enabled` wymaga terminu, a aktywna lista obejmuje niewykonane zadania od siedmiu dni przed datą terminu oraz wszystkie zaległe. Daty są porównywane jako lokalne dni kalendarzowe.
 
 ## Warstwa interfejsu
 

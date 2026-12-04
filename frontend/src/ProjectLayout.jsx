@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Outlet, Link, NavLink, useLocation, useParams } from 'react-router-dom';
+import { Outlet, Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import logoIcon from './assets/icons/logo.png';
 import charactersIcon from "./assets/icons/woman.png"; 
@@ -7,10 +7,25 @@ import chaptersIcon from './assets/icons/chapter.png';
 import relationshipsIcon from './assets/icons/relationship.png';
 import UserMenu from './UserMenu';
 import { apiFetch } from './api';
+import TaskReminderBanner from './features/task-reminders/TaskReminderBanner';
+import TaskReminderBell from './features/task-reminders/TaskReminderBell';
+import useTaskReminders from './features/task-reminders/useTaskReminders';
+import './features/task-reminders/taskReminders.css';
+
+const REMINDER_BANNER_PREFERENCE_KEY = 'story-manager:show-task-reminder-banner';
+
+function initialReminderBannerVisibility() {
+  try {
+    return window.localStorage.getItem(REMINDER_BANNER_PREFERENCE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
 
 function ProjectLayout() {
   const { projectId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const isCharacterList = location.pathname === `/project/${projectId}/characters`;
   const isCharacterView = location.pathname.startsWith(`/project/${projectId}/characters`);
   const isNotesView = location.pathname.startsWith(`/project/${projectId}/notes`)
@@ -20,6 +35,22 @@ function ProjectLayout() {
     `/project/${projectId}/world-elements`,
   ].includes(location.pathname);
   const [projectName, setProjectName] = useState('Ładowanie...');
+  const [reminderPanelState, setReminderPanelState] = useState({ projectId, isOpen: false });
+  const [isReminderBannerVisible, setIsReminderBannerVisible] = useState(initialReminderBannerVisibility);
+  const { reminders, error: remindersError } = useTaskReminders(projectId);
+  const isReminderPanelOpen = reminderPanelState.projectId === projectId
+    && reminderPanelState.isOpen;
+  const setIsReminderPanelOpen = (isOpen) => {
+    setReminderPanelState({ projectId, isOpen });
+  };
+  const updateReminderBannerVisibility = (isVisible) => {
+    setIsReminderBannerVisible(isVisible);
+    try {
+      window.localStorage.setItem(REMINDER_BANNER_PREFERENCE_KEY, String(isVisible));
+    } catch {
+      // Brak dostępu do storage nie blokuje zmiany w bieżącej sesji.
+    }
+  };
 
   useEffect(() => {
     apiFetch('/api/projects')
@@ -133,8 +164,27 @@ function ProjectLayout() {
             {projectName}
           </h2>
 
-          <UserMenu />
+          <div className="project-header-actions">
+            <TaskReminderBell
+              error={remindersError}
+              isBannerVisible={isReminderBannerVisible}
+              isOpen={isReminderPanelOpen}
+              reminders={reminders}
+              onBannerVisibilityChange={updateReminderBannerVisibility}
+              onOpenChange={setIsReminderPanelOpen}
+              onOpenTask={(taskId) => navigate(`/project/${projectId}/tasks/${taskId}`)}
+            />
+            <UserMenu />
+          </div>
         </header>
+
+        {isReminderBannerVisible && (
+          <TaskReminderBanner
+            reminders={reminders}
+            onOpenAll={() => setIsReminderPanelOpen(true)}
+            onOpenTask={(taskId) => navigate(`/project/${projectId}/tasks/${taskId}`)}
+          />
+        )}
 
         {/* GŁÓWNY OBSZAR ROBOCZY */}
         <main style={{

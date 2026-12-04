@@ -16,6 +16,7 @@ class ProjectTask extends Model
         'is_pinned',
         'completed_at',
         'due_date',
+        'reminder_enabled',
         'sort_order',
     ];
 
@@ -25,6 +26,7 @@ class ProjectTask extends Model
             'is_pinned' => 'boolean',
             'completed_at' => 'datetime',
             'due_date' => 'date:Y-m-d',
+            'reminder_enabled' => 'boolean',
             'sort_order' => 'integer',
         ];
     }

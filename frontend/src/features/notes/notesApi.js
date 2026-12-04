@@ -20,6 +20,12 @@ async function jsonRequest(path, options, fallback) {
   return response.json();
 }
 
+export const TASK_REMINDERS_CHANGED_EVENT = 'story-manager:task-reminders-changed';
+
+function notifyTaskRemindersChanged() {
+  window.dispatchEvent(new CustomEvent(TASK_REMINDERS_CHANGED_EVENT));
+}
+
 export const projectNotesApi = {
   list(projectId, signal) {
     return jsonRequest(
@@ -73,6 +79,14 @@ export const projectNotesApi = {
 };
 
 export const projectTasksApi = {
+  reminders(projectId, signal) {
+    return jsonRequest(
+      `/api/projects/${projectId}/task-reminders`,
+      { signal },
+      'Nie udało się pobrać przypomnień.',
+    );
+  },
+
   statuses(projectId, signal) {
     return jsonRequest(
       `/api/projects/${projectId}/task-statuses`,
@@ -102,8 +116,8 @@ export const projectTasksApi = {
     );
   },
 
-  create(projectId, values, signal) {
-    return jsonRequest(
+  async create(projectId, values, signal) {
+    const task = await jsonRequest(
       `/api/projects/${projectId}/tasks`,
       {
         method: 'POST',
@@ -113,10 +127,12 @@ export const projectTasksApi = {
       },
       'Nie udało się dodać zadania.',
     );
+    if (values.reminder_enabled) notifyTaskRemindersChanged();
+    return task;
   },
 
-  update(itemId, values, signal) {
-    return jsonRequest(
+  async update(itemId, values, signal) {
+    const task = await jsonRequest(
       `/api/project-tasks/${itemId}`,
       {
         method: 'PATCH',
@@ -126,10 +142,16 @@ export const projectTasksApi = {
       },
       'Nie udało się zapisać zadania.',
     );
+    if (
+      Object.hasOwn(values, 'due_date')
+      || Object.hasOwn(values, 'reminder_enabled')
+      || Object.hasOwn(values, 'project_task_status_id')
+    ) notifyTaskRemindersChanged();
+    return task;
   },
 
-  setCompletion(itemId, isCompleted, signal) {
-    return jsonRequest(
+  async setCompletion(itemId, isCompleted, signal) {
+    const task = await jsonRequest(
       `/api/project-tasks/${itemId}/completion`,
       {
         method: 'PATCH',
@@ -139,6 +161,8 @@ export const projectTasksApi = {
       },
       'Nie udało się zmienić stanu zadania.',
     );
+    notifyTaskRemindersChanged();
+    return task;
   },
 
   reorder(projectId, statusId, itemIds, signal) {
@@ -154,11 +178,13 @@ export const projectTasksApi = {
     );
   },
 
-  remove(itemId, signal) {
-    return jsonRequest(
+  async remove(itemId, signal) {
+    const result = await jsonRequest(
       `/api/project-tasks/${itemId}`,
       { method: 'DELETE', signal },
       'Nie udało się usunąć zadania.',
     );
+    notifyTaskRemindersChanged();
+    return result;
   },
 };

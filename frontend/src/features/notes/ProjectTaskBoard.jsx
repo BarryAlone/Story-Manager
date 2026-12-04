@@ -1,5 +1,6 @@
 import ProjectTaskActionsMenu from './ProjectTaskActionsMenu';
 import ProjectPinButton from './ProjectPinButton';
+import ProjectTaskReminderButton from './ProjectTaskReminderButton';
 import QuickCreate from './QuickCreate';
 import TaskNoteLinks from './TaskNoteLinks';
 import { taskStatusClass } from './taskStatusPresentation';
@@ -13,7 +14,7 @@ function formatDueDate(value) {
   }).format(new Date(`${value}T00:00:00`));
 }
 
-function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onTogglePin }) {
+function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onTogglePin, onToggleReminder }) {
   return (
     <article className={`project-task-card ${taskStatusClass(item.status)}${item.is_completed ? ' is-completed' : ''}`}>
       <div className="project-task-card__heading">
@@ -21,6 +22,12 @@ function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onToggleP
           {item.title}
         </button>
         <div className="project-task-card__actions">
+          <ProjectTaskReminderButton
+            dueDate={item.due_date}
+            isEnabled={item.reminder_enabled}
+            disabled={isPending}
+            onToggle={() => onToggleReminder(item)}
+          />
           <ProjectPinButton
             label={`zadanie „${item.title}”`}
             isPinned={item.is_pinned}
@@ -34,10 +41,14 @@ function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onToggleP
           />
         </div>
       </div>
-      <div className="project-task-card__meta">
-        {item.due_date && <time dateTime={item.due_date}>Termin: {formatDueDate(item.due_date)}</time>}
-        <TaskNoteLinks notes={item.notes} onOpenNote={onOpenNote} />
+      <div className="project-task-card__dates">
+        {item.due_date && <time dateTime={item.due_date}>Termin {formatDueDate(item.due_date)}</time>}
       </div>
+      {item.notes.length > 0 && (
+        <div className="project-task-card__relations">
+          <TaskNoteLinks notes={item.notes} onOpenNote={onOpenNote} />
+        </div>
+      )}
     </article>
   );
 }

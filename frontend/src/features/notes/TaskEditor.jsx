@@ -3,6 +3,7 @@ import { Editor } from '@tinymce/tinymce-react';
 
 import { richTextEditorConfig } from '../editors/richTextEditorConfig';
 import ProjectPinButton from './ProjectPinButton';
+import ProjectTaskReminderButton from './ProjectTaskReminderButton';
 import ProjectTaskActionsMenu from './ProjectTaskActionsMenu';
 import TaskNoteSelector from './TaskNoteSelector';
 import { taskStatusClass } from './taskStatusPresentation';
@@ -66,6 +67,7 @@ export default function TaskEditor({
     saveError,
     saveState,
     setField,
+    setFieldAndSave,
   } = useTaskAutosave(task, onUpdate);
 
   useEffect(() => {
@@ -124,9 +126,14 @@ export default function TaskEditor({
           onChange={(event) => setField('title', event.target.value)}
         />
         <div className="project-note-editor__actions">
-          <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
-            {statusLabel}
-          </span>
+          <button
+            type="button"
+            className="project-note-editor__save"
+            disabled={disabled || saveState === 'saving' || saveState === 'saved'}
+            onClick={() => flush()}
+          >
+            {saveState === 'saving' ? 'Zapisywanie…' : 'Zapisz'}
+          </button>
           <ProjectPinButton
             label={`zadanie „${draft.title}”`}
             isPinned={task.is_pinned}
@@ -155,15 +162,23 @@ export default function TaskEditor({
             ))}
           </select>
         </div>
-        <div className="project-note-property">
+        <div className="project-note-property project-task-due-date">
           <label htmlFor="task-due-date">Termin</label>
-          <input
-            id="task-due-date"
-            type="date"
-            value={draft.due_date}
-            onChange={(event) => setField('due_date', event.target.value)}
-            disabled={disabled}
-          />
+          <div className="project-task-due-date__controls">
+            <input
+              id="task-due-date"
+              type="date"
+              value={draft.due_date}
+              onChange={(event) => setField('due_date', event.target.value)}
+              disabled={disabled}
+            />
+            <ProjectTaskReminderButton
+              dueDate={draft.due_date}
+              isEnabled={draft.reminder_enabled}
+              disabled={disabled || saveState === 'saving' || !draft.due_date}
+              onToggle={() => setFieldAndSave('reminder_enabled', !draft.reminder_enabled)}
+            />
+          </div>
         </div>
         <div className="project-note-property">
           <span>Notatki</span>
@@ -172,6 +187,7 @@ export default function TaskEditor({
             disabled={disabled}
             notes={notes}
             selectedNoteIds={draft.project_note_ids}
+            taskTitle={draft.title}
             onChange={(noteIds) => setField('project_note_ids', noteIds)}
             onOpenNote={openNote}
           />
@@ -195,11 +211,15 @@ export default function TaskEditor({
       )}
 
       <div className="project-note-editor__body">
+        <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
+          {statusLabel}
+        </span>
         <Editor
           key={task.id}
           apiKey={import.meta.env.VITE_TINYMCE_API_KEY}
           value={draft.content}
           onEditorChange={(content) => setField('content', content)}
+          onBlur={() => flush()}
           init={{
             ...richTextEditorConfig({ contentStyle: TASK_EDITOR_CONTENT_STYLE }),
             plugins: TASK_EDITOR_PLUGINS,

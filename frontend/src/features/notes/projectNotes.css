@@ -1117,6 +1117,9 @@
 }
 
 .project-note-menu-popover button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
   border: 0;
   border-radius: 7px;
@@ -1124,6 +1127,30 @@
   color: #1f2937;
   text-align: left;
   cursor: pointer;
+}
+
+.project-note-menu-popover button:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.project-note-menu-popover button:disabled:hover {
+  background: transparent;
+}
+
+.project-note-menu-popover .project-task-menu-reminder.is-active {
+  color: #1d4ed8;
+}
+
+.project-task-menu-reminder svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .project-note-menu-popover button:hover,
@@ -1154,15 +1181,19 @@
 .project-note-document__back {
   align-self: flex-start;
   margin-bottom: 16px;
-  padding: 5px 0;
-  border: 0;
-  background: transparent;
-  color: #475569;
+  padding: 7px 11px;
+  border: 1px solid #dbe2ea;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
   cursor: pointer;
   font-size: 13px;
+  font-weight: 650;
 }
 
 .project-note-document__back:hover {
+  border-color: #bfdbfe;
+  background: #eff6ff;
   color: #1d4ed8;
 }
 
@@ -1176,15 +1207,17 @@
   padding: 0;
 }
 
-.project-note-editor__title {
+.project-notes-page .project-note-editor__title {
   min-width: 0;
   width: min(760px, 100%);
-  padding: 4px 0;
+  min-height: 60px;
+  padding: 5px 0;
   border: 0;
   background: transparent;
   color: #111827;
-  font-size: clamp(26px, 3vw, 36px);
-  font-weight: 750;
+  font-size: clamp(24px, 2.7vw, 34px);
+  font-weight: 800;
+  line-height: 1.08;
 }
 
 .project-note-editor__title:hover,
@@ -1211,15 +1244,45 @@
   cursor: pointer;
 }
 
+.project-note-editor__actions .project-note-editor__save {
+  min-width: 82px;
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.project-note-editor__actions .project-note-editor__save:hover:not(:disabled),
+.project-note-editor__actions .project-note-editor__save:focus-visible {
+  border-color: #60a5fa;
+  background: #dbeafe;
+}
+
+.project-note-editor__actions .project-note-editor__save:disabled {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: default;
+}
+
 .project-tasks-item__actions .is-danger {
   color: #b91c1c;
 }
 
 .project-note-editor__status {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  bottom: 10px;
   min-width: 96px;
+  padding: 4px 8px;
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--notes-muted);
   font-size: 12px;
   text-align: right;
+  pointer-events: none;
 }
 
 .project-note-editor__status.is-error {
@@ -1283,6 +1346,7 @@
 }
 
 .project-note-editor__body {
+  position: relative;
   min-height: 0;
   height: max(520px, calc(100vh - 350px));
   margin-top: 14px;
@@ -1607,7 +1671,7 @@
 .project-note-card {
   position: relative;
   min-width: 0;
-  min-height: 130px;
+  min-height: 112px;
   border: 1px solid var(--notes-border);
   border-radius: 12px;
   background: #fff;
@@ -1623,14 +1687,14 @@
   display: flex;
   width: 100%;
   height: 100%;
-  min-height: 138px;
-  padding: 17px 44px 15px 16px;
+  min-height: 112px;
+  padding: 12px 72px 11px 13px;
   border: 0;
   background: transparent;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: flex-start;
+  gap: 8px;
   text-align: left;
   cursor: pointer;
 }
@@ -1645,21 +1709,42 @@
 
 .project-note-card__title {
   color: #1e293b;
-  font-weight: 650;
-}
-
-.project-note-card__pin {
-  flex: 0 0 auto;
-  color: #b7791f;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .project-note-card .note-task-summary {
   width: 100%;
+  margin-top: 1px;
+}
+
+.project-note-card__actions {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.project-note-card__actions .project-pin-button,
+.project-note-card__actions .project-note-menu-button {
+  width: 26px;
+  height: 26px;
+}
+
+.project-note-card__actions .project-pin-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.project-note-card__actions .project-note-menu-button {
+  font-size: 18px;
 }
 
 .quick-create--note-card {
   display: grid;
-  min-height: 138px;
+  min-height: 112px;
   border: 1px dashed #cbd5e1;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.65);
@@ -1680,17 +1765,6 @@
   height: 40px;
   padding: 7px 10px;
   border-radius: 8px;
-}
-
-.project-note-card__date {
-  color: var(--notes-muted);
-  font-size: 12px;
-}
-
-.project-note-card > .project-note-menu-button {
-  position: absolute;
-  top: 9px;
-  right: 9px;
 }
 
 .project-notes-state,
@@ -1796,9 +1870,9 @@
 
 .project-tasks-item {
   position: relative;
-  height: 48px;
-  min-height: 48px;
-  max-height: 48px;
+  height: 42px;
+  min-height: 42px;
+  max-height: 42px;
   border-bottom: 1px solid #edf1f5;
   background: #fff;
 }
@@ -1816,7 +1890,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  padding: 7px 9px;
+  padding: 6px 10px;
   overflow: hidden;
 }
 
@@ -1847,7 +1921,7 @@
 }
 
 .project-tasks-item__status select {
-  height: 32px;
+  height: 30px;
   padding: 4px 5px;
   border: 0;
   border-radius: 6px;
@@ -1901,7 +1975,10 @@
 }
 
 .project-tasks-item__title {
-  gap: 7px;
+  gap: 8px;
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 550;
 }
 
 .project-tasks-item__note {
@@ -1945,6 +2022,17 @@
 .project-tasks-item__due-date label,
 .project-tasks-item__due-date input {
   min-width: 0;
+}
+
+.project-tasks-item__due-date {
+  gap: 4px;
+}
+
+.project-tasks-item__due-date label {
+  flex: 1;
+}
+
+.project-tasks-item__due-date input {
   width: 100%;
 }
 
@@ -2018,8 +2106,8 @@
 
 .project-task-menu-button {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -2027,7 +2115,7 @@
   color: #475569;
   place-items: center;
   cursor: pointer;
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .project-task-menu-button:hover,
@@ -2095,7 +2183,8 @@
 
 .project-task-card {
   min-width: 0;
-  padding: 11px;
+  height: 112px;
+  padding: 9px 10px;
   border: 1px solid #dce3ec;
   border-radius: 9px;
   background: #fff;
@@ -2128,15 +2217,36 @@
   gap: 2px;
 }
 
+.project-task-card__actions .project-task-reminder-toggle,
+.project-task-card__actions .project-pin-button,
+.project-task-card__actions .project-task-menu-button {
+  width: 25px;
+  height: 25px;
+}
+
+.project-task-card__actions .project-task-reminder-toggle svg,
+.project-task-card__actions .project-pin-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.project-task-card__actions .project-task-menu-button {
+  font-size: 17px;
+}
+
 .project-task-card__title {
-  margin: 5px 0 0;
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
   padding: 0;
   border: 0;
   background: transparent;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: #1e293b;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
   cursor: pointer;
 }
@@ -2167,24 +2277,31 @@
   color: #2563eb;
 }
 
-.project-task-card__meta {
+.project-task-card__dates {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  margin: 9px 0 0;
+  margin: 7px 0 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 4px 9px;
   color: var(--notes-muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
-.project-task-card__meta label,
-.project-task-card__meta select {
+.project-task-card__relations {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.project-task-card__relations label,
+.project-task-card__relations select {
   min-width: 0;
 }
 
-.project-task-card__meta select {
+.project-task-card__relations select {
   height: 28px;
   padding: 3px 6px;
   border: 0;
@@ -2196,12 +2313,12 @@
   font-size: 12px;
 }
 
-.project-task-card__meta select:hover:not(:disabled),
-.project-task-card__meta select:focus-visible {
+.project-task-card__relations select:hover:not(:disabled),
+.project-task-card__relations select:focus-visible {
   background: #eef2f7;
 }
 
-.project-task-card__meta button {
+.project-task-card__relations button {
   overflow: hidden;
   max-width: 240px;
   padding: 3px 6px;
@@ -2215,20 +2332,20 @@
   font-size: 12px;
 }
 
-.project-task-card__meta .task-note-links {
+.project-task-card__relations .task-note-links {
   min-width: 0;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
 }
 
-.project-task-card__meta .task-note-links .project-tasks-item__note {
+.project-task-card__relations .task-note-links .project-tasks-item__note {
   min-width: 0;
   max-width: 100%;
   flex: 0 1 auto;
 }
 
-.project-task-card__meta .task-note-links.has-multiple .project-tasks-item__note {
+.project-task-card__relations .task-note-links.has-multiple .project-tasks-item__note {
   max-width: calc((100% - 4px) / 2);
   flex: 1 1 0;
 }
@@ -2270,7 +2387,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  padding: 7px 9px;
+  padding: 6px 10px;
 }
 
 .project-tasks-item__draft-form label,
@@ -2334,8 +2451,9 @@
 .project-task-properties .project-note-property.task-status-tone--next,
 .project-task-properties .project-note-property.task-status-tone--in-progress,
 .project-task-properties .project-note-property.task-status-tone--completed {
-  padding-right: 8px;
-  padding-left: 8px;
+  margin-right: -6px;
+  margin-left: -6px;
+  padding: 5px 6px;
   border-radius: 8px;
   background: var(--task-status-background);
 }
@@ -2364,9 +2482,25 @@
 .task-note-property {
   display: flex;
   min-width: 0;
+  width: 100%;
+  min-height: 34px;
+  padding: 3px 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
   align-items: center;
   flex-wrap: wrap;
   gap: 7px;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-note-property:hover:not(:disabled),
+.task-note-property:focus-visible,
+.task-note-property[aria-expanded='true'] {
+  border-color: #cbd5e1;
+  background: #f8fafc;
 }
 
 .task-note-property__links {
@@ -2376,16 +2510,14 @@
   gap: 5px;
 }
 
-.task-note-property button {
+.task-note-property__link {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
   min-height: 30px;
   padding: 4px 8px;
-  border: 0;
   border-radius: 6px;
-  cursor: pointer;
   font-size: 13px;
-}
-
-.task-note-property__link {
   overflow: hidden;
   max-width: 320px;
   background: #eef2ff;
@@ -2394,9 +2526,10 @@
   white-space: nowrap;
 }
 
-.task-note-property__change {
-  background: #f1f5f9;
-  color: #475569;
+.task-note-property__empty {
+  padding: 3px 4px;
+  color: #64748b;
+  font-size: 13px;
 }
 
 .task-note-selector {
@@ -2534,7 +2667,7 @@
     flex-direction: column;
   }
 
-  .project-note-editor__title {
+  .project-notes-page .project-note-editor__title {
     width: 100%;
   }
 
@@ -2570,6 +2703,7 @@
   .project-task-properties .project-note-property > button,
   .project-task-properties .project-note-property > time,
   .project-task-properties .task-note-property,
+  .project-task-due-date__controls,
   .project-task-property-error {
     grid-column: 1;
   }
@@ -2659,4 +2793,88 @@
   .project-notes-page button {
     transition: none !important;
   }
+}
+.project-task-due-date__controls {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  justify-self: start;
+  gap: 7px;
+}
+
+.project-task-due-date__controls input {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.project-task-reminder-toggle {
+  display: grid;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  place-items: center;
+}
+
+.project-task-reminder-toggle:hover:not(:disabled) {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.project-task-reminder-toggle.is-active {
+  border-color: #60a5fa;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.project-task-reminder-toggle:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.project-task-reminder-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.24;
+}
+
+.project-task-reminder-toggle svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.project-task-reminder-toggle.is-compact {
+  width: 25px;
+  height: 25px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.project-task-reminder-toggle.is-compact:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.project-task-reminder-toggle.is-compact.is-active {
+  border-color: transparent;
+  background: #dbeafe;
+}
+
+.project-task-reminder-toggle.is-compact svg {
+  width: 15px;
+  height: 15px;
 }
