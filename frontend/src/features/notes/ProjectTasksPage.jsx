@@ -10,7 +10,7 @@ const TASK_VIEWS = ['list', 'board'];
 export default function ProjectTasksPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { searchQuery, setSearchQuery } = useOutletContext();
+  const { openDetailPanel, searchQuery, setSearchQuery } = useOutletContext();
   const tasksController = useProjectTasks(projectId);
   const notesController = useProjectNotes(projectId);
   const [tasksView, setTasksView] = useStoredViewPreference(
@@ -29,6 +29,7 @@ export default function ProjectTasksPage() {
       onViewChange={setTasksView}
       onOpenNote={(noteId) => navigate(`/project/${projectId}/notes/${noteId}`)}
       onOpenTask={(taskId, options) => navigate(`/project/${projectId}/tasks/${taskId}`, options)}
+      onOpenTaskPanel={(taskId, event) => openDetailPanel('task', taskId, event)}
     />
   );
 }

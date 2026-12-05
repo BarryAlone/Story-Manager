@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
+use App\Models\Character;
 use App\Models\CharacterRelationship;
-
+use App\Models\Project;
+use Illuminate\Database\Seeder;
 
 class CharacterRelationshipSeeder extends Seeder
 {
@@ -14,16 +14,24 @@ class CharacterRelationshipSeeder extends Seeder
      */
     public function run(): void
     {
-        CharacterRelationship::create([
-            'character_1_id' => 1,
-            'character_2_id' => 2,
-            'relation_name' => 'przyjaciel'
-        ]);
+        $project = Project::query()->where('name', 'Hobbit')->firstOrFail();
+        $characters = Character::query()
+            ->where('project_id', $project->id)
+            ->whereIn('name', ['Bilbo Baggins', 'Thorin Dębowa Tarcza', 'Gandalf Szary'])
+            ->get()
+            ->keyBy('name');
 
-        CharacterRelationship::create([
-            'character_1_id' => 1,
-            'character_2_id' => 3,
-            'relation_name' => 'mentor'
-        ]);
+        foreach ([
+            ['Thorin Dębowa Tarcza', 'przyjaciel'],
+            ['Gandalf Szary', 'mentor'],
+        ] as [$targetName, $relationName]) {
+            CharacterRelationship::query()->updateOrCreate(
+                [
+                    'character_1_id' => $characters->get('Bilbo Baggins')->id,
+                    'character_2_id' => $characters->get($targetName)->id,
+                ],
+                ['relation_name' => $relationName],
+            );
+        }
     }
 }

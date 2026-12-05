@@ -44,6 +44,7 @@ function ProjectTaskItem({
   onMove,
   onOpenNote,
   onOpenTask,
+  onOpenTaskPanel,
   onStatusChange,
   onNotesChange,
   onTogglePin,
@@ -78,6 +79,7 @@ function ProjectTaskItem({
           disabled={isPending}
           onSave={(title) => onUpdateTitle(item, title)}
           onOpen={() => onOpenTask(item.id)}
+          onOpenPanel={(event) => onOpenTaskPanel(item.id, event)}
         />
         {isOverdue && <span className="project-tasks-item__overdue">Po terminie</span>}
       </span>
@@ -153,6 +155,7 @@ export default function ProjectTasks({
   notesController,
   onOpenNote,
   onOpenTask,
+  onOpenTaskPanel,
   onSearchReset,
   onViewChange,
   searchQuery,
@@ -404,14 +407,6 @@ export default function ProjectTasks({
           <h1 id="project-tasks-title">Zadania</h1>
           <span>{items.length} {items.length === 1 ? 'zadanie' : 'zadań'}</span>
         </div>
-        <button
-          type="button"
-          className="project-notes-primary"
-          onClick={() => createAndOpenTask().catch(() => {})}
-          disabled={pendingIds.has('create')}
-        >
-          {pendingIds.has('create') ? 'Tworzenie…' : '+ Nowe zadanie'}
-        </button>
       </header>
 
       <div className="project-collection-controls project-collection-controls--tasks">
@@ -423,15 +418,25 @@ export default function ProjectTasks({
             Board
           </button>
         </div>
-        <CollectionFilterMenu
-          activeCount={(order === 'newest' ? 1 : 0) + (selectedStatusIds.size > 0 ? 1 : 0)}
-          order={order}
-          statuses={statuses}
-          selectedStatusIds={selectedStatusIds}
-          onOrderChange={setOrder}
-          onToggleStatus={toggleStatusFilter}
-          onReset={resetFilters}
-        />
+        <div className="project-collection-controls__actions">
+          <CollectionFilterMenu
+            activeCount={(order === 'newest' ? 1 : 0) + (selectedStatusIds.size > 0 ? 1 : 0)}
+            order={order}
+            statuses={statuses}
+            selectedStatusIds={selectedStatusIds}
+            onOrderChange={setOrder}
+            onToggleStatus={toggleStatusFilter}
+            onReset={resetFilters}
+          />
+          <button
+            type="button"
+            className="project-notes-primary"
+            onClick={() => createAndOpenTask().catch(() => {})}
+            disabled={pendingIds.has('create')}
+          >
+            {pendingIds.has('create') ? 'Tworzenie…' : '+ Nowe zadanie'}
+          </button>
+        </div>
       </div>
 
       {operationError && <div className="project-tasks__error" role="alert">{operationError}</div>}
@@ -455,6 +460,7 @@ export default function ProjectTasks({
           onDelete={confirmDelete}
           onOpenNote={onOpenNote}
           onOpenTask={onOpenTask}
+          onOpenTaskPanel={onOpenTaskPanel}
           onQuickCreate={quickCreateTask}
           onTogglePin={togglePin}
           onToggleReminder={toggleReminder}
@@ -501,6 +507,7 @@ export default function ProjectTasks({
                       onMove={moveItem}
                       onOpenNote={onOpenNote}
                       onOpenTask={onOpenTask}
+                      onOpenTaskPanel={onOpenTaskPanel}
                       onNotesChange={changeNotes}
                       onStatusChange={changeStatus}
                       onTogglePin={togglePin}

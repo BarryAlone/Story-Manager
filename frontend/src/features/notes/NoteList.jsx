@@ -26,6 +26,7 @@ export default function NoteList({
   onDelete,
   onDeleteSelected,
   onOpen,
+  onOpenPanel,
   onOpenTask,
   onOpenTaskSelector,
   onQuickCreate,
@@ -128,6 +129,7 @@ export default function NoteList({
                   disabled={disabled}
                   onSave={(title) => onUpdateTitle(note, title)}
                   onOpen={() => onOpen(note.id)}
+                  onOpenPanel={(event) => onOpenPanel(note.id, event)}
                 />
               </span>
               {showTaskColumn && (

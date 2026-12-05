@@ -2,18 +2,26 @@ import NoteActionsMenu from './NoteActionsMenu';
 import NoteTaskSummary from './NoteTaskSummary';
 import ProjectPinButton from './ProjectPinButton';
 import QuickCreate from './QuickCreate';
+import SplitOpenButton from './SplitOpenButton';
 
-export default function NoteGallery({ disabled, notes, onDelete, onOpen, onQuickCreate, onTogglePin, tasksByNoteId }) {
+export default function NoteGallery({ disabled, notes, onDelete, onOpen, onOpenPanel, onQuickCreate, onTogglePin, tasksByNoteId }) {
   return (
     <div className="project-notes-gallery" aria-label="Galeria notatek">
       {notes.map((note) => (
-        <article key={note.id} className="project-note-card">
-          <button type="button" className="project-note-card__main" onClick={() => onOpen(note.id)}>
+        <article
+          key={note.id}
+          className="project-note-card"
+          onClick={(event) => {
+            if (event.target.closest('button, a, input, select, textarea, [role="menu"], .note-task-summary')) return;
+            onOpen(note.id);
+          }}
+        >
+          <div className="project-note-card__main">
             <span className="project-note-card__heading">
-              <span className="project-note-card__title" title={note.title}>{note.title}</span>
+              <button type="button" className="project-note-card__title" title={note.title} onClick={() => onOpen(note.id)}>{note.title}</button>
             </span>
             <NoteTaskSummary tasks={tasksByNoteId.get(note.id) || []} />
-          </button>
+          </div>
           <div className="project-note-card__actions">
             <ProjectPinButton
               label={`notatkę „${note.title}”`}
@@ -27,6 +35,9 @@ export default function NoteGallery({ disabled, notes, onDelete, onOpen, onQuick
               showPinAction={false}
               onDelete={() => onDelete(note)}
             />
+          </div>
+          <div className="project-note-card__open">
+            <SplitOpenButton compact label={note.title} onOpen={() => onOpen(note.id)} onOpenPanel={(opener) => onOpenPanel(note.id, opener)} />
           </div>
         </article>
       ))}
