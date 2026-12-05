@@ -45,6 +45,7 @@ function formatDateTime(value) {
 }
 
 export default function TaskEditor({
+  compact = false,
   disabled,
   focusTitle,
   notes,
@@ -60,6 +61,9 @@ export default function TaskEditor({
   task,
 }) {
   const titleRef = useRef(null);
+  const editorBodyRef = useRef(null);
+  const editorReadyRef = useRef(false);
+  const editorReadyFrameRef = useRef(null);
   const {
     draft,
     flush,
@@ -78,6 +82,23 @@ export default function TaskEditor({
   useEffect(() => {
     if (focusTitle) titleRef.current?.select();
   }, [focusTitle]);
+
+  useEffect(() => () => {
+    if (editorReadyFrameRef.current) window.cancelAnimationFrame(editorReadyFrameRef.current);
+  }, []);
+
+  useEffect(() => {
+    const flushOutsideEditor = (event) => {
+      if (editorBodyRef.current?.contains(event.target)) return;
+      flush();
+    };
+    document.addEventListener('pointerdown', flushOutsideEditor, true);
+    document.addEventListener('focusin', flushOutsideEditor, true);
+    return () => {
+      document.removeEventListener('pointerdown', flushOutsideEditor, true);
+      document.removeEventListener('focusin', flushOutsideEditor, true);
+    };
+  }, [flush]);
 
   const statusLabel = {
     dirty: 'Zmiany oczekują na zapis',
@@ -110,11 +131,17 @@ export default function TaskEditor({
     }
   };
 
+  const deleteTask = async () => {
+    if (await flush()) onDelete(draft.title);
+  };
+
   return (
     <article className="project-note-document project-task-document" aria-label={`Zadanie ${task.title}`}>
-      <button type="button" className="project-note-document__back" onClick={leaveTask}>
-        ← Zadania
-      </button>
+      {!compact && (
+        <button type="button" className="project-note-document__back" onClick={leaveTask}>
+          ← Zadania
+        </button>
+      )}
 
       <header className="project-note-editor__header">
         <input
@@ -126,14 +153,6 @@ export default function TaskEditor({
           onChange={(event) => setField('title', event.target.value)}
         />
         <div className="project-note-editor__actions">
-          <button
-            type="button"
-            className="project-note-editor__save"
-            disabled={disabled || saveState === 'saving' || saveState === 'saved'}
-            onClick={() => flush()}
-          >
-            {saveState === 'saving' ? 'Zapisywanie…' : 'Zapisz'}
-          </button>
           <ProjectPinButton
             label={`zadanie „${draft.title}”`}
             isPinned={task.is_pinned}
@@ -143,8 +162,16 @@ export default function TaskEditor({
           <ProjectTaskActionsMenu
             task={{ ...task, title: draft.title }}
             disabled={disabled}
-            onDelete={() => onDelete(draft.title)}
+            onDelete={deleteTask}
           />
+          <button
+            type="button"
+            className="project-note-editor__save"
+            disabled={disabled || saveState === 'saving' || saveState === 'saved'}
+            onClick={() => flush()}
+          >
+            Zapisz
+          </button>
         </div>
       </header>
 
@@ -210,15 +237,30 @@ export default function TaskEditor({
         </div>
       )}
 
-      <div className="project-note-editor__body">
-        <span className={`project-note-editor__status is-${saveState}`} role="status" aria-live="polite">
+      <div ref={editorBodyRef} className="project-note-editor__body">
+        <span
+          className={`project-note-editor__status is-${saveState}`}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
           {statusLabel}
         </span>
         <Editor
           key={task.id}
           apiKey={import.meta.env.VITE_TINYMCE_API_KEY}
-          value={draft.content}
-          onEditorChange={(content) => setField('content', content)}
+          initialValue={task.content || ''}
+          onInit={() => {
+            editorReadyRef.current = false;
+            if (editorReadyFrameRef.current) window.cancelAnimationFrame(editorReadyFrameRef.current);
+            editorReadyFrameRef.current = window.requestAnimationFrame(() => {
+              editorReadyRef.current = true;
+            });
+          }}
+          onEditorChange={(content) => {
+            if (!editorReadyRef.current) return;
+            setField('content', content);
+          }}
           onBlur={() => flush()}
           init={{
             ...richTextEditorConfig({ contentStyle: TASK_EDITOR_CONTENT_STYLE }),

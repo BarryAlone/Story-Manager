@@ -1,5 +1,11 @@
 # Rejestr zmian
 
+## 2026-12-05 — Panel szczegółów notatek i zadań
+
+- Zakres: wspólny prawy panel dostępny z listy, galerii i boardu przez przycisk dzielony, stan panelu w URL, regulowana szerokość, responsywny fallback, kompaktowe nagłówki kolekcji oraz stabilizacja edytorów i danych przykładowych.
+- Wynik: pełne strony pozostały domyślną akcją, panel używa istniejących edytorów i wspólnej kolejki autosave z obowiązkowym `flush()` przed zmianą kontekstu, a historia przeglądarki i odświeżenie odtwarzają wybrany element. TinyMCE zachowuje własny stan i historię undo bez zwrotnego podstawiania HTML-a po zapisie, cykl `dirty` / `saving` / `saved` działa poprawnie także w React StrictMode, a ponowne seedowanie aktualizuje przykładowe rekordy zamiast naruszać unikalność użytkownika lub je dublować.
+- Testy: lint i build React SPA, testy modułu notatek i zadań (21 testów, 204 asercje), pełny PHPUnit (256 testów, 1773 asercje), Pint, dwukrotne seedowanie na tymczasowej bazie SQLite z kontrolą liczby rekordów oraz `git diff --check` zakończone powodzeniem; build nadal zgłasza znane ostrzeżenie o chunku większym niż 500 kB.
+
 Kolejne wpisy należy dodawać na początku pliku według układu: data, zakres, wynik i testy.
 
 ## 2026-12-03 — Przypomnienia o terminach zadań

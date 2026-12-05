@@ -14,7 +14,7 @@ const NOTE_VIEWS = ['list', 'gallery'];
 export default function ProjectNotesPage() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { searchQuery, setSearchQuery } = useOutletContext();
+  const { openDetailPanel, searchQuery, setSearchQuery } = useOutletContext();
   const [notesView, setNotesView] = useStoredViewPreference(
     'story-manager:notes:view:v1',
     NOTE_VIEWS,
@@ -69,6 +69,7 @@ export default function ProjectNotesPage() {
   ), [filteredNotes, selectedIds]);
 
   const openNote = (noteId, options) => navigate(`/project/${projectId}/notes/${noteId}`, options);
+  const openNotePanel = (noteId, event) => openDetailPanel('note', noteId, event);
   const openTask = (taskId) => navigate(`/project/${projectId}/tasks/${taskId}`);
 
   const createAndOpenNote = async () => {
@@ -180,9 +181,6 @@ export default function ProjectNotesPage() {
           <h1>Notatki</h1>
           <span>{notes.length} {notes.length === 1 ? 'notatka' : 'notatek'}</span>
         </div>
-        <button type="button" className="project-notes-primary" onClick={createAndOpenNote} disabled={isMutating}>
-          {isMutating ? 'Tworzenie…' : '+ Nowa notatka'}
-        </button>
       </header>
 
       <nav className="project-collection-controls" aria-label="Widok notatek">
@@ -194,12 +192,17 @@ export default function ProjectNotesPage() {
             Galeria
           </button>
         </div>
-        <CollectionFilterMenu
-          activeCount={order === 'newest' ? 1 : 0}
-          order={order}
-          onOrderChange={setOrder}
-          onReset={() => setOrder('oldest')}
-        />
+        <div className="project-collection-controls__actions">
+          <CollectionFilterMenu
+            activeCount={order === 'newest' ? 1 : 0}
+            order={order}
+            onOrderChange={setOrder}
+            onReset={() => setOrder('oldest')}
+          />
+          <button type="button" className="project-notes-primary" onClick={createAndOpenNote} disabled={isMutating}>
+            {isMutating ? 'Tworzenie…' : '+ Nowa notatka'}
+          </button>
+        </div>
       </nav>
 
       {mutationError && (
@@ -233,6 +236,7 @@ export default function ProjectNotesPage() {
               tasksByNoteId={tasksByNoteId}
               disabled={isMutating}
               onOpen={openNote}
+              onOpenPanel={openNotePanel}
               onDelete={removeNote}
               onDeleteSelected={deleteSelected}
               onTogglePin={togglePin}
@@ -252,6 +256,7 @@ export default function ProjectNotesPage() {
               onAttachTask={attachTaskToNote}
               onDetachTask={detachTaskFromNote}
               onOpen={openNote}
+              onOpenPanel={openNotePanel}
               onOpenTask={openTask}
               onOpenTaskSelector={tasksController.clearOperationError}
               onDelete={removeNote}

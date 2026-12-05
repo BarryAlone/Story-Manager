@@ -4,6 +4,7 @@ import ProjectTaskReminderButton from './ProjectTaskReminderButton';
 import QuickCreate from './QuickCreate';
 import TaskNoteLinks from './TaskNoteLinks';
 import { taskStatusClass } from './taskStatusPresentation';
+import SplitOpenButton from './SplitOpenButton';
 
 function formatDueDate(value) {
   if (!value) return null;
@@ -14,9 +15,15 @@ function formatDueDate(value) {
   }).format(new Date(`${value}T00:00:00`));
 }
 
-function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onTogglePin, onToggleReminder }) {
+function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onOpenTaskPanel, onTogglePin, onToggleReminder }) {
   return (
-    <article className={`project-task-card ${taskStatusClass(item.status)}${item.is_completed ? ' is-completed' : ''}`}>
+    <article
+      className={`project-task-card ${taskStatusClass(item.status)}${item.is_completed ? ' is-completed' : ''}`}
+      onClick={(event) => {
+        if (event.target.closest('button, a, input, select, textarea, [role="menu"]')) return;
+        onOpenTask(item.id);
+      }}
+    >
       <div className="project-task-card__heading">
         <button type="button" className="project-task-card__title" onClick={() => onOpenTask(item.id)}>
           {item.title}
@@ -49,6 +56,9 @@ function TaskCard({ item, isPending, onDelete, onOpenNote, onOpenTask, onToggleP
           <TaskNoteLinks notes={item.notes} onOpenNote={onOpenNote} />
         </div>
       )}
+      <div className="project-task-card__open">
+        <SplitOpenButton compact label={item.title} onOpen={() => onOpenTask(item.id)} onOpenPanel={(opener) => onOpenTaskPanel(item.id, opener)} />
+      </div>
     </article>
   );
 }

@@ -1,14 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-function OpenIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-      <path d="M9 5h10v10M19 5 8 16M5 9v10h10" />
-    </svg>
-  );
-}
+import SplitOpenButton from './SplitOpenButton';
 
-export default function InlineEditableTitle({ disabled, label, maxLength, onOpen, onSave, value }) {
+export default function InlineEditableTitle({ disabled, label, maxLength, onOpen, onOpenPanel, onSave, value }) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [isSaving, setIsSaving] = useState(false);
@@ -91,16 +85,7 @@ export default function InlineEditableTitle({ disabled, label, maxLength, onOpen
       >
         {value}
       </button>
-      <button
-        type="button"
-        className="inline-title-cell__open"
-        onClick={onOpen}
-        title={`Otwórz: ${value}`}
-        aria-label={`Otwórz szczegóły „${value}”`}
-      >
-        <OpenIcon />
-        <span>Otwórz</span>
-      </button>
+      <SplitOpenButton compact label={value} onOpen={onOpen} onOpenPanel={onOpenPanel} />
     </span>
   );
 }
