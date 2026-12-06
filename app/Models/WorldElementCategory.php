@@ -18,6 +18,20 @@ class WorldElementCategory extends Model
         'normalized_name',
     ];
 
+    protected static function booted(): void
+    {
+        static::deleting(function (WorldElementCategory $category): void {
+            $elementIds = $category->worldElements()->pluck('id');
+
+            if ($elementIds->isNotEmpty()) {
+                ProjectContextLink::query()
+                    ->where('target_type', ProjectContextLink::TARGET_WORLD_ELEMENT)
+                    ->whereIn('target_id', $elementIds)
+                    ->delete();
+            }
+        });
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

@@ -30,6 +30,15 @@
 - Zadanie wskazuje status przez `project_task_status_id`. Wejście do kategorii `completed` ustawia `completed_at`, a przejście do pozostałych kategorii je czyści. Techniczny `sort_order` obowiązuje osobno w obrębie każdego statusu; atomowy zapis kolejności wymaga kompletnej listy identyfikatorów tego statusu.
 - Przypomnienia zadań są funkcją wewnątrz aplikacji, bez e-maila, Service Workera i powiadomień systemowych. Flaga `reminder_enabled` wymaga terminu, a aktywna lista obejmuje niewykonane zadania od siedmiu dni przed datą terminu oraz wszystkie zaległe. Daty są porównywane jako lokalne dni kalendarzowe.
 
+## Organizacyjne powiązania `Dotyczy`
+
+- `Dotyczy` jest wyłącznie bezpośrednim, organizacyjnym przypisaniem elementu pracy do encji projektu. Nie oznacza występowania, wspomnienia w treści ani relacji fabularnej i nie jest dziedziczone lub propagowane przez inne powiązania.
+- Źródłem może być tylko `ProjectNote` albo `ProjectTask`. Celami MVP są `Character`, `Chapter` i istniejący `WorldElement`; projekt, inne notatki i zadania oraz pozostałe typy nie są celami.
+- Tabela `project_context_links` przechowuje stabilne aliasy domenowe zamiast nazw klas PHP. `project_id` wyznacza zakres, para źródło–cel jest unikalna, a integralność polimorficznych identyfikatorów zapewniają rejestr celów, serwis domenowy, autoryzacja właściciela i cleanup cyklu życia modeli.
+- Synchronizacja przyjmuje pełny zestaw celów i zapisuje go atomowo; pusty zestaw czyści linki, a duplikat pary typ–identyfikator zwraca `422`. Odczyt, backlinki i filtry zwracają wyłącznie jawnie zapisane linki bez rekursji i relacji pośrednich.
+- Wspomnienia w treści i relacje fabularne pozostają osobnymi przyszłymi mechanizmami. Wydarzenia zostaną później dopisane do rejestru celów bez zmiany schematu tabeli; początkowy moduł wydarzeń nie obejmie osi czasu.
+- Onboarding, strona startowa i pomoc pozostają na końcowy etap polishu produktu.
+
 ## Warstwa interfejsu
 
 - React SPA w katalogu `frontend/` jest jedynym interfejsem użytkownika i obsługuje rejestrację, logowanie, stan użytkownika, profil oraz resetowanie hasła.

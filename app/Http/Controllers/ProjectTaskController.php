@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\ProjectContextLink;
 use App\Models\ProjectNote;
 use App\Models\ProjectTask;
 use App\Models\ProjectTaskStatus;
 use App\Services\ChapterContentSanitizer;
+use App\Services\ProjectContextTargetRegistry;
 use App\Services\ProjectTaskStatusCatalog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -25,6 +27,7 @@ class ProjectTaskController extends Controller
     public function __construct(
         private readonly ChapterContentSanitizer $contentSanitizer,
         private readonly ProjectTaskStatusCatalog $statusCatalog,
+        private readonly ProjectContextTargetRegistry $contextTargets,
     ) {}
 
     public function index(Request $request, Project $project): JsonResponse
@@ -34,17 +37,32 @@ class ProjectTaskController extends Controller
         $validated = $request->validate([
             'status' => ['sometimes', Rule::in(['all', 'active', 'completed'])],
             'project_note_id' => ['sometimes', 'integer'],
+            'context_target_type' => [
+                'required_with:context_target_id',
+                'string',
+                Rule::in($this->contextTargets->aliases()),
+            ],
+            'context_target_id' => ['required_with:context_target_type', 'integer', 'min:1'],
         ]);
         $noteId = null;
+        $contextTarget = null;
 
         if (array_key_exists('project_note_id', $validated)) {
             $noteId = $this->resolveNote($project, (int) $validated['project_note_id'])->id;
+        }
+        if (isset($validated['context_target_type'], $validated['context_target_id'])) {
+            $contextTarget = [
+                'type' => $validated['context_target_type'],
+                'id' => (int) $validated['context_target_id'],
+            ];
+            $this->contextTargets->findInProject($project, $contextTarget['type'], $contextTarget['id']);
         }
 
         return response()->json($this->tasksFor(
             $project,
             $validated['status'] ?? 'all',
             $noteId,
+            $contextTarget,
         ));
     }
 
@@ -365,12 +383,24 @@ class ProjectTaskController extends Controller
     }
 
     /** @return array<int, array<string, mixed>> */
-    private function tasksFor(Project $project, string $status, ?int $noteId = null): array
-    {
+    private function tasksFor(
+        Project $project,
+        string $status,
+        ?int $noteId = null,
+        ?array $contextTarget = null,
+    ): array {
         $query = $project->tasks()->with(['notes:id,title', 'status']);
         $this->applyStatusScope($query, $status);
         if ($noteId !== null) {
             $query->whereHas('notes', fn (Builder $noteQuery) => $noteQuery->whereKey($noteId));
+        }
+        if ($contextTarget !== null) {
+            $query->whereIn('project_tasks.id', ProjectContextLink::query()
+                ->select('source_id')
+                ->where('project_id', $project->id)
+                ->where('source_type', ProjectContextLink::SOURCE_TASK)
+                ->where('target_type', $contextTarget['type'])
+                ->where('target_id', $contextTarget['id']));
         }
 
         return $query->get()

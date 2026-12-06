@@ -3,26 +3,53 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\ProjectContextLink;
 use App\Models\ProjectNote;
 use App\Services\ChapterContentSanitizer;
+use App\Services\ProjectContextTargetRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ProjectNoteController extends Controller
 {
     private const TITLE_MAX_LENGTH = 160;
 
-    public function __construct(private readonly ChapterContentSanitizer $contentSanitizer) {}
+    public function __construct(
+        private readonly ChapterContentSanitizer $contentSanitizer,
+        private readonly ProjectContextTargetRegistry $contextTargets,
+    ) {}
 
-    public function index(Project $project): JsonResponse
+    public function index(Request $request, Project $project): JsonResponse
     {
         Gate::authorize('view', $project);
+        $validated = $request->validate([
+            'context_target_type' => [
+                'required_with:context_target_id',
+                'string',
+                Rule::in($this->contextTargets->aliases()),
+            ],
+            'context_target_id' => ['required_with:context_target_type', 'integer', 'min:1'],
+        ]);
 
-        $notes = $project->projectNotes()
+        $query = $project->projectNotes();
+        if (isset($validated['context_target_type'], $validated['context_target_id'])) {
+            $targetType = $validated['context_target_type'];
+            $targetId = (int) $validated['context_target_id'];
+            $this->contextTargets->findInProject($project, $targetType, $targetId);
+            $query->whereIn('project_notes.id', ProjectContextLink::query()
+                ->select('source_id')
+                ->where('project_id', $project->id)
+                ->where('source_type', ProjectContextLink::SOURCE_NOTE)
+                ->where('target_type', $targetType)
+                ->where('target_id', $targetId));
+        }
+
+        $notes = $query
             ->orderByDesc('is_pinned')
             ->orderBy('created_at')
             ->orderBy('id')

@@ -1,5 +1,12 @@
 # Rejestr zmian
 
+## 2026-12-06 — Backendowy fundament `Dotyczy`
+
+- Zakres: projektowe linki kontekstowe z notatek i zadań do postaci, rozdziałów oraz elementów świata, wspólny rejestr celów, synchronizacja, wyszukiwanie, backlinki, filtry list i cleanup.
+- Wynik: sześć chronionych tras zwraca wyłącznie bezpośrednie linki w zakresie właściciela; pełny zestaw celów jest synchronizowany atomowo, listy zachowują dotychczasowe sortowanie, a usunięcie źródła, celu, kategorii świata lub projektu sprząta polimorficzne rekordy. Frontend i wydarzenia pozostają poza etapem.
+- Testy: testy mechanizmu oraz regresja notatek, zadań, postaci, rozdziałów, elementów świata i autoryzacji — 80 testów i 619 asercji; pełny PHPUnit — 267 testów i 1884 asercje. Zmienione pliki przechodzą Pint, ścisłą walidację Composera i kontrolę sześciu tras z `auth:sanctum`; pełna kontrola Pinta nadal wskazuje wcześniejsze formatowanie niezmienianych plików.
+- Uwagi: nie uruchamiano migracji na lokalnej bazie deweloperskiej ani kontroli frontendu, ponieważ frontend nie został zmieniony.
+
 ## 2026-12-05 — Panel szczegółów notatek i zadań
 
 - Zakres: wspólny prawy panel dostępny z listy, galerii i boardu przez przycisk dzielony, stan panelu w URL, regulowana szerokość, responsywny fallback, kompaktowe nagłówki kolekcji oraz stabilizacja edytorów i danych przykładowych.

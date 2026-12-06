@@ -10,6 +10,7 @@ use App\Http\Controllers\CharacterRelationshipController;
 use App\Http\Controllers\CharacterSectionContentController;
 use App\Http\Controllers\CharacterSectionDefinitionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProjectContextLinkController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectInspirationController;
 use App\Http\Controllers\ProjectNoteController;
@@ -29,6 +30,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/projects/{project}/characters', [CharacterController::class, 'index']);
     Route::put('/projects/{id}', [ProjectController::class, 'update']);
     Route::delete('/projects/{id}', [ProjectController::class, 'destroy']);
+    Route::get('/projects/{project}/context-link-targets', [ProjectContextLinkController::class, 'targets']);
+    Route::get('/projects/{project}/context-link-backlinks', [ProjectContextLinkController::class, 'backlinks']);
 
     // WorldElementCategory
     Route::get('/projects/{project}/world-element-categories', [WorldElementCategoryController::class, 'index']);
@@ -64,6 +67,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/project-notes/{projectNote}', [ProjectNoteController::class, 'show']);
     Route::patch('/project-notes/{projectNote}', [ProjectNoteController::class, 'update']);
     Route::delete('/project-notes/{projectNote}', [ProjectNoteController::class, 'destroy']);
+    Route::get('/project-notes/{projectNote}/context-links', [ProjectContextLinkController::class, 'noteLinks']);
+    Route::put('/project-notes/{projectNote}/context-links', [ProjectContextLinkController::class, 'syncNoteLinks']);
 
     // Project tasks
     Route::get('/projects/{project}/task-statuses', [ProjectTaskStatusController::class, 'index']);
@@ -75,6 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/project-tasks/{projectTask}', [ProjectTaskController::class, 'update']);
     Route::patch('/project-tasks/{projectTask}/completion', [ProjectTaskController::class, 'setCompletion']);
     Route::delete('/project-tasks/{projectTask}', [ProjectTaskController::class, 'destroy']);
+    Route::get('/project-tasks/{projectTask}/context-links', [ProjectContextLinkController::class, 'taskLinks']);
+    Route::put('/project-tasks/{projectTask}/context-links', [ProjectContextLinkController::class, 'syncTaskLinks']);
 
     // Chapter
     Route::get('/chapters', [ChapterController::class, 'index']);

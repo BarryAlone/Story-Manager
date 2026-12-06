@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CleansProjectContextLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Chapter extends Model
 {
+    use CleansProjectContextLinks;
+
     protected $fillable = [
         'project_id',
         'parent_id',
@@ -22,7 +25,7 @@ class Chapter extends Model
         'chapter_image',
         'timeline_point_start',
         'timeline_point_end',
-        'display_label'
+        'display_label',
     ];
 
     protected function casts(): array
@@ -67,5 +70,10 @@ class Chapter extends Model
     public function images()
     {
         return $this->morphMany(Image::class, 'imageable');
+    }
+
+    protected function projectContextTargetType(): ?string
+    {
+        return ProjectContextLink::TARGET_CHAPTER;
     }
 }

@@ -6,6 +6,7 @@
 
 ## Następne
 
+- [ ] Podłączyć `Dotyczy` w SPA: wspólny selektor i chipy, filtry kolekcji oraz sekcje dotyczących notatek i zadań na obsługiwanych encjach.
 - [ ] Wykonać finalny polish przestrzeni elementów świata i uporządkować jej arkusze CSS.
 - [ ] Dodać kierunkowość relacji jako osobny kontrakt danych i interfejs.
 
@@ -17,6 +18,7 @@
 
 ## Zakończone
 
+- [x] Dodano backendowy fundament `Dotyczy` dla notatek i zadań: stabilne aliasy, atomową synchronizację, wyszukiwarkę celów, backlinki, filtry i cleanup.
 - [x] Dodano lokalne przypomnienia o terminach zadań z przełącznikiem, chronionym endpointem, globalnym dzwonkiem i komunikatem najpilniejszego terminu.
 - [x] Dodano rozszerzalne kolumny listy notatek oraz kolumnę do podłączania wielu zadań; jedno zadanie może być współdzielone przez wiele notatek.
 - [x] Dodano chronologiczne listy notatek i zadań, przypinanie z powrotem na pierwotne miejsce oraz zbiorcze przypinanie i usuwanie zaznaczonych wierszy.

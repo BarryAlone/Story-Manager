@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CleansProjectContextLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Character extends Model
 {
+    use CleansProjectContextLinks;
+
     protected $fillable = [
         'project_id',
         'name',
@@ -48,5 +51,10 @@ class Character extends Model
     public function images()
     {
         return $this->morphMany(Image::class, 'imageable');
+    }
+
+    protected function projectContextTargetType(): ?string
+    {
+        return ProjectContextLink::TARGET_CHARACTER;
     }
 }

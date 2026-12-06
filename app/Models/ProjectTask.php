@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CleansProjectContextLinks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProjectTask extends Model
 {
+    use CleansProjectContextLinks;
+
     protected $fillable = [
         'project_id',
         'project_task_status_id',
@@ -44,5 +47,10 @@ class ProjectTask extends Model
     public function status(): BelongsTo
     {
         return $this->belongsTo(ProjectTaskStatus::class, 'project_task_status_id');
+    }
+
+    protected function projectContextSourceType(): ?string
+    {
+        return ProjectContextLink::SOURCE_TASK;
     }
 }
